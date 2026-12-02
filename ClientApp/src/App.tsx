@@ -5,6 +5,7 @@ import { Navigate, Route } from 'react-router-dom';
 
 import './i18n';
 import RequireAuth from './auth/RequireAuth';
+import { RequirePermission, ROUTE_PERMISSIONS } from './auth/permissions';
 import { useRouteTitle } from './pageTitle';
 import { persistOptions, queryClient } from './queryClient';
 import Home from './pages/Home';
@@ -63,7 +64,9 @@ const App: React.FC = () => (
               path="/home"
               element={
                 <RequireAuth>
-                  <Home />
+                  <RequirePermission permission={ROUTE_PERMISSIONS['/home']}>
+                    <Home />
+                  </RequirePermission>
                 </RequireAuth>
               }
             />

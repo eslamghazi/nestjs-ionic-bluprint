@@ -1,90 +1,71 @@
-import { fetcher } from '../api/fetcher';
+import { ApiError, fetchBlob, request } from '../api/fetcher';
 import { exporter } from '../export';
-import { fileName, saveBlob } from '../export/meta';
+import { saveBlob } from '../export/meta';
 import i18n from '../i18n';
 import { loader } from '../ui/loader';
 import { modal } from '../ui/modal';
 import { toast } from '../ui/toast';
-import type { ImportDef } from './types';
+import type { ImportIssue, ImportTarget } from './types';
 
-export type { ImportDef, ImportField, ImportIssue } from './types';
-
-interface RunOptions {
-  /** Server resource with a `POST /api/<route>/bulk` (every createCrudController has one). */
-  route: string;
-  onDone?: (created: number) => void;
-}
+export type { ImportIssue, ImportTarget } from './types';
 
 /**
- * The only way to import: `importer.template(def)` hands out the Excel template,
- * `importer.run(def, file, { route })` checks a filled one and uploads it.
- * exceljs loads on first use.
+ * Importing runs on the server, which owns the template and the rules:
+ * `importer.template(target)` downloads the Excel template, `importer.run(target, file)` uploads a filled one.
+ * The server validates every row with the resource's create schema and imports all rows or none.
  */
 export const importer = {
-  async template(def: ImportDef) {
-    const { buildTemplate } = await import('./template');
-    const blob = await loader.wrap(buildTemplate(def, i18n.dir() === 'rtl'));
-    saveBlob(blob, fileName({ title: `${def.title}-template` }, new Date().toISOString().slice(0, 10), 'xlsx'));
+  async template({ route, title }: ImportTarget) {
+    const blob = await loader.wrap(fetchBlob(`/api/${route}/import/template?lang=${i18n.language.slice(0, 2)}`));
+    saveBlob(blob, `${title}-template.xlsx`);
   },
 
   /** Resolves with the number of rows created, or 0 when nothing was imported. */
-  async run<Row>(def: ImportDef<Row>, file: File, { route, onDone }: RunOptions): Promise<number> {
-    const { parseImport, WrongTemplateError } = await import('./parse');
-
-    let result;
+  async run(target: ImportTarget, file: File, { onDone }: { onDone?: (created: number) => void } = {}): Promise<number> {
     try {
-      result = await loader.wrap(parseImport(def, file));
-    } catch (err) {
-      if (err instanceof WrongTemplateError) {
-        await modal.warning({ title: i18n.t('import.wrongTitle'), text: i18n.t(`import.wrong.${err.reason}`, { name: def.title }) });
-      } else toast.error(i18n.t('import.unreadable'));
-      return 0;
-    }
-
-    // All-or-nothing: a file with any bad row imports nothing, and the report says exactly where.
-    if (result.issues.length) {
-      const wantReport = await modal.confirm({
-        kind: 'warning',
-        title: i18n.t('import.issuesTitle', { count: result.issues.length }),
-        text: i18n.t('import.issuesText'),
-        confirmText: i18n.t('import.downloadReport'),
-      });
-      if (wantReport) {
-        await exporter.run('xlsx', {
-          title: i18n.t('import.reportTitle', { name: def.title }),
-          columns: [
-            { key: 'row', header: i18n.t('import.row'), width: 8 },
-            { key: 'field', header: i18n.t('import.field'), width: 20 },
-            { key: 'message', header: i18n.t('import.message'), width: 50 },
-          ],
-          rows: result.issues,
-        });
+      const res = await loader.wrap(request(`/api/${target.route}/import`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }));
+      const body = (await res.json().catch(() => undefined)) as
+        | { data?: { created: number }; error?: { code?: string; message?: string; details?: unknown } }
+        | undefined;
+      if (res.ok && body?.data) {
+        toast.success(i18n.t('import.done', { count: body.data.created }));
+        onDone?.(body.data.created);
+        return body.data.created;
       }
-      return 0;
-    }
-    if (!result.rows.length) {
-      toast.warning(i18n.t('import.empty'));
-      return 0;
-    }
-
-    const ok = await modal.confirm({
-      kind: 'info',
-      title: i18n.t('import.confirmTitle'),
-      text: i18n.t('import.confirmText', { count: result.rows.length }),
-      confirmText: i18n.t('import.start'),
-    });
-    if (!ok) return 0;
-
-    try {
-      const { created } = await loader.wrap(
-        fetcher<{ created: number }>(`/api/${route}/bulk`, { method: 'POST', body: JSON.stringify({ items: result.rows }) }),
-      );
-      toast.success(i18n.t('import.done', { count: created }));
-      onDone?.(created);
-      return created;
+      await explain(target, res.status, body?.error);
     } catch (err) {
       toast.fromError(err);
-      return 0;
     }
+    return 0;
   },
 };
+
+async function explain(target: ImportTarget, status: number, error?: { code?: string; message?: string; details?: unknown }) {
+  if (error?.code === 'IMPORT_WRONG_TEMPLATE') {
+    await modal.warning({ title: i18n.t('import.wrongTitle'), text: i18n.t(`import.wrong.${error.message}`, { name: target.title }) });
+  } else if (error?.code === 'IMPORT_EMPTY') {
+    toast.warning(i18n.t('import.empty'));
+  } else if (Array.isArray(error?.details) && error.details.length) {
+    const issues = error.details as ImportIssue[];
+    const wantReport = await modal.confirm({
+      kind: 'warning',
+      title: i18n.t('import.issuesTitle', { count: issues.length }),
+      text: i18n.t('import.issuesText'),
+      confirmText: i18n.t('import.downloadReport'),
+    });
+    // A small local file built from the issues the screen already holds (not a data set).
+    if (wantReport) {
+      await exporter.run({
+        title: i18n.t('import.reportTitle', { name: target.title }),
+        columns: [
+          { key: 'row', header: i18n.t('import.row'), width: 8 },
+          { key: 'field', header: i18n.t('import.field'), width: 20 },
+          { key: 'message', header: i18n.t('import.message'), width: 50 },
+        ],
+        rows: issues,
+      });
+    }
+  } else {
+    toast.fromError(new ApiError(status, error?.message ?? i18n.t('import.unreadable'), undefined, error?.code));
+  }
+}

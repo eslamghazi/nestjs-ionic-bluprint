@@ -45,8 +45,8 @@ function refresh(): Promise<boolean> {
 const unwrap = <T>(body: unknown): T =>
   (body as { success?: boolean } | undefined)?.success === true ? (body as { data: T }).data : (body as T);
 
-/** Orval mutator: every generated call goes through here. */
-export async function fetcher<T>(url: string, init: RequestInit = {}): Promise<T> {
+/** Authenticated fetch with one refresh-and-retry on 401. Callers decide how to read the body. */
+export async function request(url: string, init: RequestInit = {}): Promise<Response> {
   const send = () => {
     const token = getTokens()?.accessToken;
     return fetch(`${BASE}${url}`, {
@@ -66,7 +66,12 @@ export async function fetcher<T>(url: string, init: RequestInit = {}): Promise<T
     // Still 401 after a refresh (or the refresh failed): the session is over; the route guard redirects.
     if (res.status === 401) clearSession();
   }
+  return res;
+}
 
+/** Orval mutator: every generated call goes through here. */
+export async function fetcher<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const res = await request(url, init);
   const text = res.status === 204 ? '' : await res.text();
   const body = text ? (JSON.parse(text) as unknown) : undefined;
   if (!res.ok) {
@@ -74,4 +79,12 @@ export async function fetcher<T>(url: string, init: RequestInit = {}): Promise<T
     throw new ApiError(res.status, err?.message ?? res.statusText, body, err?.code, err?.details);
   }
   return unwrap<T>(body);
+}
+
+/** Like fetcher, for endpoints that return a file: resolves the Blob, or throws ApiError from the envelope. */
+export async function fetchBlob(url: string): Promise<Blob> {
+  const res = await request(url);
+  if (res.ok) return res.blob();
+  const err = ((await res.json().catch(() => undefined)) as { error?: { code?: string; message?: string; details?: unknown } } | undefined)?.error;
+  throw new ApiError(res.status, err?.message ?? res.statusText, undefined, err?.code, err?.details);
 }

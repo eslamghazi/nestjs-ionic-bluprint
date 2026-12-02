@@ -101,7 +101,7 @@ export function DataTable<T>({
                       <button
                         type="button"
                         onClick={() => state.toggleSort(c.key)}
-                        className="inline-flex items-center gap-1 rounded hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded bg-transparent p-0 font-[inherit] text-inherit hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
                       >
                         {c.header}
                         <span aria-hidden="true" className={dir ? 'text-brand-500' : 'opacity-40'}>

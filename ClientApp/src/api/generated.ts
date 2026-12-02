@@ -76,11 +76,166 @@ export interface TerminusHealthCheckResult {
   details: TerminusHealthCheckResultDetails;
 }
 
+export type AuditControllerListParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+};
+
+/**
+ * @nullable
+ */
+export type AuditControllerList200ItemsItemBefore = {[key: string]: unknown} | null;
+
+/**
+ * @nullable
+ */
+export type AuditControllerList200ItemsItemAfter = {[key: string]: unknown} | null;
+
+/**
+ * @nullable
+ */
+export type AuditControllerList200ItemsItemPayload = {[key: string]: unknown} | null;
+
+export type AuditControllerList200ItemsItem = {
+  id: string;
+  at: string;
+  /** @nullable */
+  actorId: string | null;
+  /** @nullable */
+  actorEmail: string | null;
+  /** @nullable */
+  actorName: string | null;
+  action: string;
+  entity: string;
+  /** @nullable */
+  entityId: string | null;
+  /** @nullable */
+  entityLabel: string | null;
+  /** @nullable */
+  before: AuditControllerList200ItemsItemBefore;
+  /** @nullable */
+  after: AuditControllerList200ItemsItemAfter;
+  /** @nullable */
+  payload: AuditControllerList200ItemsItemPayload;
+  /** @nullable */
+  ip: string | null;
+  /** @nullable */
+  userAgent: string | null;
+  /** @nullable */
+  requestId: string | null;
+};
+
+export type AuditControllerList200 = {
+  items: AuditControllerList200ItemsItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
+export type AuditControllerExportParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+  format?: AuditControllerExportFormat;
+  lang?: AuditControllerExportLang;
+  /** @maxLength 4000 */
+  ids?: string;
+};
+
+export type AuditControllerExportFormat = typeof AuditControllerExportFormat[keyof typeof AuditControllerExportFormat];
+
+
+export const AuditControllerExportFormat = {
+  xlsx: 'xlsx',
+  pdf: 'pdf',
+} as const;
+
+export type AuditControllerExportLang = typeof AuditControllerExportLang[keyof typeof AuditControllerExportLang];
+
+
+export const AuditControllerExportLang = {
+  ar: 'ar',
+  en: 'en',
+} as const;
+
+/**
+ * @nullable
+ */
+export type AuditControllerGet200Before = {[key: string]: unknown} | null;
+
+/**
+ * @nullable
+ */
+export type AuditControllerGet200After = {[key: string]: unknown} | null;
+
+/**
+ * @nullable
+ */
+export type AuditControllerGet200Payload = {[key: string]: unknown} | null;
+
+export type AuditControllerGet200 = {
+  id: string;
+  at: string;
+  /** @nullable */
+  actorId: string | null;
+  /** @nullable */
+  actorEmail: string | null;
+  /** @nullable */
+  actorName: string | null;
+  action: string;
+  entity: string;
+  /** @nullable */
+  entityId: string | null;
+  /** @nullable */
+  entityLabel: string | null;
+  /** @nullable */
+  before: AuditControllerGet200Before;
+  /** @nullable */
+  after: AuditControllerGet200After;
+  /** @nullable */
+  payload: AuditControllerGet200Payload;
+  /** @nullable */
+  ip: string | null;
+  /** @nullable */
+  userAgent: string | null;
+  /** @nullable */
+  requestId: string | null;
+};
+
 export type UsersControllerMe200 = {
   id: string;
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -91,21 +246,28 @@ export type UsersControllerMe200 = {
 export type UsersControllerListParams = {
   /**
    * @minimum 1
-   * @maximum 100
-   */
-  limit?: number;
-  /**
-   * @minimum 0
    * @maximum 9007199254740991
    */
-  offset?: number;
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
 };
 
-export type UsersControllerList200Item = {
+export type UsersControllerList200ItemsItem = {
   id: string;
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -113,13 +275,22 @@ export type UsersControllerList200Item = {
   createdAt: string;
 };
 
+export type UsersControllerList200 = {
+  items: UsersControllerList200ItemsItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
 export type UsersControllerCreateBodyRolesItem = typeof UsersControllerCreateBodyRolesItem[keyof typeof UsersControllerCreateBodyRolesItem];
 
 
 export const UsersControllerCreateBodyRolesItem = {
+  superadmin: 'superadmin',
+  support: 'support',
   admin: 'admin',
-  staff: 'staff',
-  member: 'member',
+  user: 'user',
 } as const;
 
 export type UsersControllerCreateBodyLocale = typeof UsersControllerCreateBodyLocale[keyof typeof UsersControllerCreateBodyLocale];
@@ -153,6 +324,7 @@ export type UsersControllerCreate201 = {
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -160,11 +332,51 @@ export type UsersControllerCreate201 = {
   createdAt: string;
 };
 
+export type UsersControllerExportParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+  format?: UsersControllerExportFormat;
+  lang?: UsersControllerExportLang;
+  /** @maxLength 4000 */
+  ids?: string;
+};
+
+export type UsersControllerExportFormat = typeof UsersControllerExportFormat[keyof typeof UsersControllerExportFormat];
+
+
+export const UsersControllerExportFormat = {
+  xlsx: 'xlsx',
+  pdf: 'pdf',
+} as const;
+
+export type UsersControllerExportLang = typeof UsersControllerExportLang[keyof typeof UsersControllerExportLang];
+
+
+export const UsersControllerExportLang = {
+  ar: 'ar',
+  en: 'en',
+} as const;
+
 export type UsersControllerGet200 = {
   id: string;
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -184,9 +396,10 @@ export type UsersControllerUpdateBodyRolesItem = typeof UsersControllerUpdateBod
 
 
 export const UsersControllerUpdateBodyRolesItem = {
+  superadmin: 'superadmin',
+  support: 'support',
   admin: 'admin',
-  staff: 'staff',
-  member: 'member',
+  user: 'user',
 } as const;
 
 export type UsersControllerUpdateBody = {
@@ -205,6 +418,7 @@ export type UsersControllerUpdate200 = {
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -212,11 +426,77 @@ export type UsersControllerUpdate200 = {
   createdAt: string;
 };
 
+export type UsersControllerPrivileges200 = {
+  roles: string[];
+  rolePermissions: string[];
+  grant: string[];
+  deny: string[];
+  effective: string[];
+};
+
+export type UsersControllerSetPrivilegesBodyGrantItem = typeof UsersControllerSetPrivilegesBodyGrantItem[keyof typeof UsersControllerSetPrivilegesBodyGrantItem];
+
+
+export const UsersControllerSetPrivilegesBodyGrantItem = {
+  userslist: 'users.list',
+  userscreate: 'users.create',
+  usersupdate: 'users.update',
+  usersexport: 'users.export',
+  usersdisable: 'users.disable',
+  usersroles: 'users.roles',
+  privilegesmanage: 'privileges.manage',
+  filesviewAny: 'files.viewAny',
+  settingsmanage: 'settings.manage',
+  auditview: 'audit.view',
+  auditexport: 'audit.export',
+  pagedashboard: 'page.dashboard',
+  pageusers: 'page.users',
+  pagesettings: 'page.settings',
+  pagereports: 'page.reports',
+  pageaudit: 'page.audit',
+} as const;
+
+export type UsersControllerSetPrivilegesBodyDenyItem = typeof UsersControllerSetPrivilegesBodyDenyItem[keyof typeof UsersControllerSetPrivilegesBodyDenyItem];
+
+
+export const UsersControllerSetPrivilegesBodyDenyItem = {
+  userslist: 'users.list',
+  userscreate: 'users.create',
+  usersupdate: 'users.update',
+  usersexport: 'users.export',
+  usersdisable: 'users.disable',
+  usersroles: 'users.roles',
+  privilegesmanage: 'privileges.manage',
+  filesviewAny: 'files.viewAny',
+  settingsmanage: 'settings.manage',
+  auditview: 'audit.view',
+  auditexport: 'audit.export',
+  pagedashboard: 'page.dashboard',
+  pageusers: 'page.users',
+  pagesettings: 'page.settings',
+  pagereports: 'page.reports',
+  pageaudit: 'page.audit',
+} as const;
+
+export type UsersControllerSetPrivilegesBody = {
+  grant?: UsersControllerSetPrivilegesBodyGrantItem[];
+  deny?: UsersControllerSetPrivilegesBodyDenyItem[];
+};
+
+export type UsersControllerSetPrivileges200 = {
+  roles: string[];
+  rolePermissions: string[];
+  grant: string[];
+  deny: string[];
+  effective: string[];
+};
+
 export type UsersControllerDisable201 = {
   id: string;
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -229,6 +509,7 @@ export type UsersControllerEnable201 = {
   email: string;
   fullName: string;
   roles: string[];
+  permissions: string[];
   locale: string;
   emailVerified: boolean;
   disabled: boolean;
@@ -261,6 +542,35 @@ export type TokensControllerRefresh200 = {
   accessToken: string;
   expiresIn: number;
   refreshToken: string;
+};
+
+export type TokensControllerSessions200Item = {
+  id: string;
+  startedAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+  /** @nullable */
+  userAgent: string | null;
+  /** @nullable */
+  ip: string | null;
+};
+
+export type TokensControllerForgotPasswordBody = {
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+};
+
+export type TokensControllerResetPasswordBody = {
+  /**
+     * @minLength 20
+     * @maxLength 200
+     */
+  token: string;
+  /**
+     * @minLength 12
+     * @maxLength 200
+     */
+  newPassword: string;
 };
 
 export type TokensControllerChangePasswordBody = {
@@ -304,6 +614,44 @@ export type HealthControllerCheck503 = TerminusHealthCheckResult & {
   details?: unknown;
 };
 
+export type FilesControllerUploadParams = {
+  /**
+   * @minLength 1
+   * @maxLength 255
+   */
+  name?: string;
+};
+
+export type FilesControllerUpload200 = {
+  id: string;
+  category: string;
+  originalName: string;
+  mime: string;
+  size: number;
+  createdAt: string;
+};
+
+export type FilesControllerMeta200 = {
+  id: string;
+  category: string;
+  originalName: string;
+  mime: string;
+  size: number;
+  createdAt: string;
+};
+
+export type SettingsControllerPublicOnly200 = {[key: string]: unknown};
+
+export type SettingsControllerList200 = {[key: string]: unknown};
+
+export type SettingsControllerSetBody = {
+  value: unknown;
+};
+
+export type SettingsControllerSet200 = {
+  value: unknown;
+};
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
@@ -342,6 +690,302 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getAuditControllerListUrl = (params?: AuditControllerListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/audit?${stringifiedParams}` : `/api/audit`
+}
+
+export const auditControllerList = async (params?: AuditControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<AuditControllerList200> => {
+
+  return fetcher<AuditControllerList200>(getAuditControllerListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuditControllerListQueryKey = (params?: AuditControllerListParams,) => {
+    return [
+    `/api/audit`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAuditControllerListQueryOptions = <TData = Awaited<ReturnType<typeof auditControllerList>>, TError = unknown>(params?: AuditControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuditControllerListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof auditControllerList>>> = ({ signal }) => auditControllerList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof auditControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuditControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof auditControllerList>>>
+export type AuditControllerListQueryError = unknown
+
+
+export function useAuditControllerList<TData = Awaited<ReturnType<typeof auditControllerList>>, TError = unknown>(
+ params: undefined |  AuditControllerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof auditControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof auditControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerList<TData = Awaited<ReturnType<typeof auditControllerList>>, TError = unknown>(
+ params?: AuditControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof auditControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof auditControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerList<TData = Awaited<ReturnType<typeof auditControllerList>>, TError = unknown>(
+ params?: AuditControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerList<TData = Awaited<ReturnType<typeof auditControllerList>>, TError = unknown>(
+ params?: AuditControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuditControllerListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAuditControllerExportUrl = (params?: AuditControllerExportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/audit/export?${stringifiedParams}` : `/api/audit/export`
+}
+
+export const auditControllerExport = async (params?: AuditControllerExportParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getAuditControllerExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuditControllerExportQueryKey = (params?: AuditControllerExportParams,) => {
+    return [
+    `/api/audit/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAuditControllerExportQueryOptions = <TData = Awaited<ReturnType<typeof auditControllerExport>>, TError = unknown>(params?: AuditControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerExport>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuditControllerExportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof auditControllerExport>>> = ({ signal }) => auditControllerExport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof auditControllerExport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuditControllerExportQueryResult = NonNullable<Awaited<ReturnType<typeof auditControllerExport>>>
+export type AuditControllerExportQueryError = unknown
+
+
+export function useAuditControllerExport<TData = Awaited<ReturnType<typeof auditControllerExport>>, TError = unknown>(
+ params: undefined |  AuditControllerExportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerExport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof auditControllerExport>>,
+          TError,
+          Awaited<ReturnType<typeof auditControllerExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerExport<TData = Awaited<ReturnType<typeof auditControllerExport>>, TError = unknown>(
+ params?: AuditControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerExport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof auditControllerExport>>,
+          TError,
+          Awaited<ReturnType<typeof auditControllerExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerExport<TData = Awaited<ReturnType<typeof auditControllerExport>>, TError = unknown>(
+ params?: AuditControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerExport>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerExport<TData = Awaited<ReturnType<typeof auditControllerExport>>, TError = unknown>(
+ params?: AuditControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerExport>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuditControllerExportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAuditControllerGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/audit/${id}`
+}
+
+export const auditControllerGet = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<AuditControllerGet200> => {
+
+  return fetcher<AuditControllerGet200>(getAuditControllerGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuditControllerGetQueryKey = (id: string,) => {
+    return [
+    `/api/audit/${id}`
+    ] as const;
+    }
+
+
+export const getAuditControllerGetQueryOptions = <TData = Awaited<ReturnType<typeof auditControllerGet>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGet>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuditControllerGetQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof auditControllerGet>>> = ({ signal }) => auditControllerGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof auditControllerGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuditControllerGetQueryResult = NonNullable<Awaited<ReturnType<typeof auditControllerGet>>>
+export type AuditControllerGetQueryError = unknown
+
+
+export function useAuditControllerGet<TData = Awaited<ReturnType<typeof auditControllerGet>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof auditControllerGet>>,
+          TError,
+          Awaited<ReturnType<typeof auditControllerGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerGet<TData = Awaited<ReturnType<typeof auditControllerGet>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof auditControllerGet>>,
+          TError,
+          Awaited<ReturnType<typeof auditControllerGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerGet<TData = Awaited<ReturnType<typeof auditControllerGet>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGet>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuditControllerGet<TData = Awaited<ReturnType<typeof auditControllerGet>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGet>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuditControllerGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUsersControllerMeUrl = () => {
 
@@ -452,9 +1096,9 @@ export const getUsersControllerListUrl = (params?: UsersControllerListParams,) =
   return stringifiedParams.length > 0 ? `/api/users?${stringifiedParams}` : `/api/users`
 }
 
-export const usersControllerList = async (params?: UsersControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<UsersControllerList200Item[]> => {
+export const usersControllerList = async (params?: UsersControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<UsersControllerList200> => {
 
-  return fetcher<UsersControllerList200Item[]>(getUsersControllerListUrl(params),
+  return fetcher<UsersControllerList200>(getUsersControllerListUrl(params),
   {
     ...options,
     method: 'GET'
@@ -605,6 +1249,107 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUsersControllerCreateMutationOptions(options), queryClient);
     }
+
+export const getUsersControllerExportUrl = (params?: UsersControllerExportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/users/export?${stringifiedParams}` : `/api/users/export`
+}
+
+export const usersControllerExport = async (params?: UsersControllerExportParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getUsersControllerExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getUsersControllerExportQueryKey = (params?: UsersControllerExportParams,) => {
+    return [
+    `/api/users/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getUsersControllerExportQueryOptions = <TData = Awaited<ReturnType<typeof usersControllerExport>>, TError = unknown>(params?: UsersControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerExport>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersControllerExportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersControllerExport>>> = ({ signal }) => usersControllerExport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersControllerExport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UsersControllerExportQueryResult = NonNullable<Awaited<ReturnType<typeof usersControllerExport>>>
+export type UsersControllerExportQueryError = unknown
+
+
+export function useUsersControllerExport<TData = Awaited<ReturnType<typeof usersControllerExport>>, TError = unknown>(
+ params: undefined |  UsersControllerExportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerExport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersControllerExport>>,
+          TError,
+          Awaited<ReturnType<typeof usersControllerExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersControllerExport<TData = Awaited<ReturnType<typeof usersControllerExport>>, TError = unknown>(
+ params?: UsersControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerExport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersControllerExport>>,
+          TError,
+          Awaited<ReturnType<typeof usersControllerExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersControllerExport<TData = Awaited<ReturnType<typeof usersControllerExport>>, TError = unknown>(
+ params?: UsersControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerExport>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersControllerExport<TData = Awaited<ReturnType<typeof usersControllerExport>>, TError = unknown>(
+ params?: UsersControllerExportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerExport>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUsersControllerExportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUsersControllerGetUrl = (id: string,) => {
 
@@ -767,6 +1512,169 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUsersControllerUpdateMutationOptions(options), queryClient);
+    }
+
+export const getUsersControllerPrivilegesUrl = (id: string,) => {
+
+
+
+
+  return `/api/users/${id}/privileges`
+}
+
+export const usersControllerPrivileges = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<UsersControllerPrivileges200> => {
+
+  return fetcher<UsersControllerPrivileges200>(getUsersControllerPrivilegesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getUsersControllerPrivilegesQueryKey = (id: string,) => {
+    return [
+    `/api/users/${id}/privileges`
+    ] as const;
+    }
+
+
+export const getUsersControllerPrivilegesQueryOptions = <TData = Awaited<ReturnType<typeof usersControllerPrivileges>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerPrivileges>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersControllerPrivilegesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersControllerPrivileges>>> = ({ signal }) => usersControllerPrivileges(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersControllerPrivileges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UsersControllerPrivilegesQueryResult = NonNullable<Awaited<ReturnType<typeof usersControllerPrivileges>>>
+export type UsersControllerPrivilegesQueryError = unknown
+
+
+export function useUsersControllerPrivileges<TData = Awaited<ReturnType<typeof usersControllerPrivileges>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerPrivileges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersControllerPrivileges>>,
+          TError,
+          Awaited<ReturnType<typeof usersControllerPrivileges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersControllerPrivileges<TData = Awaited<ReturnType<typeof usersControllerPrivileges>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerPrivileges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersControllerPrivileges>>,
+          TError,
+          Awaited<ReturnType<typeof usersControllerPrivileges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersControllerPrivileges<TData = Awaited<ReturnType<typeof usersControllerPrivileges>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerPrivileges>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersControllerPrivileges<TData = Awaited<ReturnType<typeof usersControllerPrivileges>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersControllerPrivileges>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUsersControllerPrivilegesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUsersControllerSetPrivilegesUrl = (id: string,) => {
+
+
+
+
+  return `/api/users/${id}/privileges`
+}
+
+export const usersControllerSetPrivileges = async (id: string,
+    usersControllerSetPrivilegesBody: UsersControllerSetPrivilegesBody, options?: Parameters<typeof fetcher>[1]): Promise<UsersControllerSetPrivileges200> => {
+
+  return fetcher<UsersControllerSetPrivileges200>(getUsersControllerSetPrivilegesUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(usersControllerSetPrivilegesBody)
+  }
+);}
+
+
+
+
+
+export const getUsersControllerSetPrivilegesMutationKey = () => ['usersControllerSetPrivileges'] as const;
+
+export const getUsersControllerSetPrivilegesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersControllerSetPrivileges>>, TError,UsersControllerSetPrivilegesMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersControllerSetPrivileges>>, TError,UsersControllerSetPrivilegesMutationVariables, TContext> => {
+
+const mutationKey = getUsersControllerSetPrivilegesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersControllerSetPrivileges>>, UsersControllerSetPrivilegesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  usersControllerSetPrivileges(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersControllerSetPrivilegesMutationResult = NonNullable<Awaited<ReturnType<typeof usersControllerSetPrivileges>>>
+    export type UsersControllerSetPrivilegesMutationBody = UsersControllerSetPrivilegesBody
+    export type UsersControllerSetPrivilegesMutationError = unknown
+    export type UsersControllerSetPrivilegesMutationVariables = {id: string;data: UsersControllerSetPrivilegesBody}
+
+    export const useUsersControllerSetPrivileges = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersControllerSetPrivileges>>, TError,UsersControllerSetPrivilegesMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersControllerSetPrivileges>>,
+        TError,
+        UsersControllerSetPrivilegesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersControllerSetPrivilegesMutationOptions(options), queryClient);
     }
 
 export const getUsersControllerDisableUrl = (id: string,) => {
@@ -1109,6 +2017,304 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getTokensControllerLogoutMutationOptions(options), queryClient);
     }
 
+export const getTokensControllerSessionsUrl = () => {
+
+
+
+
+  return `/api/auth/sessions`
+}
+
+export const tokensControllerSessions = async ( options?: Parameters<typeof fetcher>[1]): Promise<TokensControllerSessions200Item[]> => {
+
+  return fetcher<TokensControllerSessions200Item[]>(getTokensControllerSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getTokensControllerSessionsQueryKey = () => {
+    return [
+    `/api/auth/sessions`
+    ] as const;
+    }
+
+
+export const getTokensControllerSessionsQueryOptions = <TData = Awaited<ReturnType<typeof tokensControllerSessions>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tokensControllerSessions>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTokensControllerSessionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof tokensControllerSessions>>> = ({ signal }) => tokensControllerSessions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof tokensControllerSessions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TokensControllerSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof tokensControllerSessions>>>
+export type TokensControllerSessionsQueryError = unknown
+
+
+export function useTokensControllerSessions<TData = Awaited<ReturnType<typeof tokensControllerSessions>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof tokensControllerSessions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof tokensControllerSessions>>,
+          TError,
+          Awaited<ReturnType<typeof tokensControllerSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTokensControllerSessions<TData = Awaited<ReturnType<typeof tokensControllerSessions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tokensControllerSessions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof tokensControllerSessions>>,
+          TError,
+          Awaited<ReturnType<typeof tokensControllerSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTokensControllerSessions<TData = Awaited<ReturnType<typeof tokensControllerSessions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tokensControllerSessions>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTokensControllerSessions<TData = Awaited<ReturnType<typeof tokensControllerSessions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tokensControllerSessions>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTokensControllerSessionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTokensControllerEndSessionUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/sessions/${id}`
+}
+
+export const tokensControllerEndSession = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getTokensControllerEndSessionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getTokensControllerEndSessionMutationKey = () => ['tokensControllerEndSession'] as const;
+
+export const getTokensControllerEndSessionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tokensControllerEndSession>>, TError,TokensControllerEndSessionMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof tokensControllerEndSession>>, TError,TokensControllerEndSessionMutationVariables, TContext> => {
+
+const mutationKey = getTokensControllerEndSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tokensControllerEndSession>>, TokensControllerEndSessionMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  tokensControllerEndSession(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TokensControllerEndSessionMutationResult = NonNullable<Awaited<ReturnType<typeof tokensControllerEndSession>>>
+
+    export type TokensControllerEndSessionMutationError = unknown
+    export type TokensControllerEndSessionMutationVariables = {id: string}
+
+    export const useTokensControllerEndSession = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tokensControllerEndSession>>, TError,TokensControllerEndSessionMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tokensControllerEndSession>>,
+        TError,
+        TokensControllerEndSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTokensControllerEndSessionMutationOptions(options), queryClient);
+    }
+
+export const getTokensControllerForgotPasswordUrl = () => {
+
+
+
+
+  return `/api/auth/password/forgot`
+}
+
+export const tokensControllerForgotPassword = async (tokensControllerForgotPasswordBody: TokensControllerForgotPasswordBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getTokensControllerForgotPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tokensControllerForgotPasswordBody)
+  }
+);}
+
+
+
+
+
+export const getTokensControllerForgotPasswordMutationKey = () => ['tokensControllerForgotPassword'] as const;
+
+export const getTokensControllerForgotPasswordMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tokensControllerForgotPassword>>, TError,TokensControllerForgotPasswordMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof tokensControllerForgotPassword>>, TError,TokensControllerForgotPasswordMutationVariables, TContext> => {
+
+const mutationKey = getTokensControllerForgotPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tokensControllerForgotPassword>>, TokensControllerForgotPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  tokensControllerForgotPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TokensControllerForgotPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof tokensControllerForgotPassword>>>
+    export type TokensControllerForgotPasswordMutationBody = TokensControllerForgotPasswordBody
+    export type TokensControllerForgotPasswordMutationError = unknown
+    export type TokensControllerForgotPasswordMutationVariables = {data: TokensControllerForgotPasswordBody}
+
+    export const useTokensControllerForgotPassword = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tokensControllerForgotPassword>>, TError,TokensControllerForgotPasswordMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tokensControllerForgotPassword>>,
+        TError,
+        TokensControllerForgotPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTokensControllerForgotPasswordMutationOptions(options), queryClient);
+    }
+
+export const getTokensControllerResetPasswordUrl = () => {
+
+
+
+
+  return `/api/auth/password/reset`
+}
+
+export const tokensControllerResetPassword = async (tokensControllerResetPasswordBody: TokensControllerResetPasswordBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getTokensControllerResetPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tokensControllerResetPasswordBody)
+  }
+);}
+
+
+
+
+
+export const getTokensControllerResetPasswordMutationKey = () => ['tokensControllerResetPassword'] as const;
+
+export const getTokensControllerResetPasswordMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tokensControllerResetPassword>>, TError,TokensControllerResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof tokensControllerResetPassword>>, TError,TokensControllerResetPasswordMutationVariables, TContext> => {
+
+const mutationKey = getTokensControllerResetPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tokensControllerResetPassword>>, TokensControllerResetPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  tokensControllerResetPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TokensControllerResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof tokensControllerResetPassword>>>
+    export type TokensControllerResetPasswordMutationBody = TokensControllerResetPasswordBody
+    export type TokensControllerResetPasswordMutationError = unknown
+    export type TokensControllerResetPasswordMutationVariables = {data: TokensControllerResetPasswordBody}
+
+    export const useTokensControllerResetPassword = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tokensControllerResetPassword>>, TError,TokensControllerResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tokensControllerResetPassword>>,
+        TError,
+        TokensControllerResetPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTokensControllerResetPasswordMutationOptions(options), queryClient);
+    }
+
 export const getTokensControllerChangePasswordUrl = () => {
 
 
@@ -1264,3 +2470,599 @@ export function useHealthControllerCheck<TData = Awaited<ReturnType<typeof healt
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getFilesControllerUploadUrl = (category: 'avatars' | 'images' | 'documents',
+    params?: FilesControllerUploadParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/files/${category}?${stringifiedParams}` : `/api/files/${category}`
+}
+
+export const filesControllerUpload = async (category: 'avatars' | 'images' | 'documents',
+    params?: FilesControllerUploadParams, options?: Parameters<typeof fetcher>[1]): Promise<FilesControllerUpload200> => {
+
+  return fetcher<FilesControllerUpload200>(getFilesControllerUploadUrl(category,params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getFilesControllerUploadMutationKey = () => ['filesControllerUpload'] as const;
+
+export const getFilesControllerUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof filesControllerUpload>>, TError,FilesControllerUploadMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof filesControllerUpload>>, TError,FilesControllerUploadMutationVariables, TContext> => {
+
+const mutationKey = getFilesControllerUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof filesControllerUpload>>, FilesControllerUploadMutationVariables> = (props) => {
+          const {category,params} = props ?? {};
+
+          return  filesControllerUpload(category,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FilesControllerUploadMutationResult = NonNullable<Awaited<ReturnType<typeof filesControllerUpload>>>
+
+    export type FilesControllerUploadMutationError = unknown
+    export type FilesControllerUploadMutationVariables = {category: 'avatars' | 'images' | 'documents';params?: FilesControllerUploadParams}
+
+    export const useFilesControllerUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof filesControllerUpload>>, TError,FilesControllerUploadMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof filesControllerUpload>>,
+        TError,
+        FilesControllerUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFilesControllerUploadMutationOptions(options), queryClient);
+    }
+
+export const getFilesControllerMetaUrl = (id: string,) => {
+
+
+
+
+  return `/api/files/${id}/meta`
+}
+
+export const filesControllerMeta = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<FilesControllerMeta200> => {
+
+  return fetcher<FilesControllerMeta200>(getFilesControllerMetaUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFilesControllerMetaQueryKey = (id: string,) => {
+    return [
+    `/api/files/${id}/meta`
+    ] as const;
+    }
+
+
+export const getFilesControllerMetaQueryOptions = <TData = Awaited<ReturnType<typeof filesControllerMeta>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerMeta>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFilesControllerMetaQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesControllerMeta>>> = ({ signal }) => filesControllerMeta(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof filesControllerMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FilesControllerMetaQueryResult = NonNullable<Awaited<ReturnType<typeof filesControllerMeta>>>
+export type FilesControllerMetaQueryError = unknown
+
+
+export function useFilesControllerMeta<TData = Awaited<ReturnType<typeof filesControllerMeta>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerMeta>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerMeta>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerMeta>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerMeta<TData = Awaited<ReturnType<typeof filesControllerMeta>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerMeta>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerMeta>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerMeta>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerMeta<TData = Awaited<ReturnType<typeof filesControllerMeta>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerMeta>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerMeta<TData = Awaited<ReturnType<typeof filesControllerMeta>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerMeta>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFilesControllerMetaQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getFilesControllerDownloadUrl = (id: string,) => {
+
+
+
+
+  return `/api/files/${id}`
+}
+
+export const filesControllerDownload = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getFilesControllerDownloadUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFilesControllerDownloadQueryKey = (id: string,) => {
+    return [
+    `/api/files/${id}`
+    ] as const;
+    }
+
+
+export const getFilesControllerDownloadQueryOptions = <TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFilesControllerDownloadQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesControllerDownload>>> = ({ signal }) => filesControllerDownload(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FilesControllerDownloadQueryResult = NonNullable<Awaited<ReturnType<typeof filesControllerDownload>>>
+export type FilesControllerDownloadQueryError = unknown
+
+
+export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerDownload>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerDownload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerDownload>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerDownload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFilesControllerDownloadQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getFilesControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/api/files/${id}`
+}
+
+export const filesControllerRemove = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getFilesControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getFilesControllerRemoveMutationKey = () => ['filesControllerRemove'] as const;
+
+export const getFilesControllerRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof filesControllerRemove>>, TError,FilesControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof filesControllerRemove>>, TError,FilesControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getFilesControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof filesControllerRemove>>, FilesControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  filesControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FilesControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof filesControllerRemove>>>
+
+    export type FilesControllerRemoveMutationError = unknown
+    export type FilesControllerRemoveMutationVariables = {id: string}
+
+    export const useFilesControllerRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof filesControllerRemove>>, TError,FilesControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof filesControllerRemove>>,
+        TError,
+        FilesControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFilesControllerRemoveMutationOptions(options), queryClient);
+    }
+
+export const getSettingsControllerPublicOnlyUrl = () => {
+
+
+
+
+  return `/api/settings/public`
+}
+
+export const settingsControllerPublicOnly = async ( options?: Parameters<typeof fetcher>[1]): Promise<SettingsControllerPublicOnly200> => {
+
+  return fetcher<SettingsControllerPublicOnly200>(getSettingsControllerPublicOnlyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSettingsControllerPublicOnlyQueryKey = () => {
+    return [
+    `/api/settings/public`
+    ] as const;
+    }
+
+
+export const getSettingsControllerPublicOnlyQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerPublicOnlyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerPublicOnly>>> = ({ signal }) => settingsControllerPublicOnly({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SettingsControllerPublicOnlyQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerPublicOnly>>>
+export type SettingsControllerPublicOnlyQueryError = unknown
+
+
+export function useSettingsControllerPublicOnly<TData = Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerPublicOnly>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerPublicOnly>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerPublicOnly<TData = Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerPublicOnly>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerPublicOnly>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerPublicOnly<TData = Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerPublicOnly<TData = Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerPublicOnly>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerPublicOnlyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSettingsControllerListUrl = () => {
+
+
+
+
+  return `/api/settings`
+}
+
+export const settingsControllerList = async ( options?: Parameters<typeof fetcher>[1]): Promise<SettingsControllerList200> => {
+
+  return fetcher<SettingsControllerList200>(getSettingsControllerListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSettingsControllerListQueryKey = () => {
+    return [
+    `/api/settings`
+    ] as const;
+    }
+
+
+export const getSettingsControllerListQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerList>>> = ({ signal }) => settingsControllerList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof settingsControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SettingsControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerList>>>
+export type SettingsControllerListQueryError = unknown
+
+
+export function useSettingsControllerList<TData = Awaited<ReturnType<typeof settingsControllerList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerList<TData = Awaited<ReturnType<typeof settingsControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerList<TData = Awaited<ReturnType<typeof settingsControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerList<TData = Awaited<ReturnType<typeof settingsControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSettingsControllerSetUrl = (key: 'general.appName' | 'general.footer' | 'general.maintenanceMode',) => {
+
+
+
+
+  return `/api/settings/${key}`
+}
+
+export const settingsControllerSet = async (key: 'general.appName' | 'general.footer' | 'general.maintenanceMode',
+    settingsControllerSetBody: SettingsControllerSetBody, options?: Parameters<typeof fetcher>[1]): Promise<SettingsControllerSet200> => {
+
+  return fetcher<SettingsControllerSet200>(getSettingsControllerSetUrl(key),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(settingsControllerSetBody)
+  }
+);}
+
+
+
+
+
+export const getSettingsControllerSetMutationKey = () => ['settingsControllerSet'] as const;
+
+export const getSettingsControllerSetMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSet>>, TError,SettingsControllerSetMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSet>>, TError,SettingsControllerSetMutationVariables, TContext> => {
+
+const mutationKey = getSettingsControllerSetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerSet>>, SettingsControllerSetMutationVariables> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  settingsControllerSet(key,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerSetMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerSet>>>
+    export type SettingsControllerSetMutationBody = SettingsControllerSetBody
+    export type SettingsControllerSetMutationError = unknown
+    export type SettingsControllerSetMutationVariables = {key: 'general.appName' | 'general.footer' | 'general.maintenanceMode';data: SettingsControllerSetBody}
+
+    export const useSettingsControllerSet = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSet>>, TError,SettingsControllerSetMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerSet>>,
+        TError,
+        SettingsControllerSetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerSetMutationOptions(options), queryClient);
+    }

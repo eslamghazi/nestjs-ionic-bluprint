@@ -1,17 +1,17 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { importer, type ImportDef } from '.';
+import { importer, type ImportTarget } from '.';
 
 const btn =
   'rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-500';
 
-/** Template download + file picker for one import type. Drop it in a table toolbar. */
-export function ImportButtons<Row>({ def, route, onDone }: { def: ImportDef<Row>; route: string; onDone?: (created: number) => void }) {
+/** Template download + file picker for one resource. Drop it in a table toolbar. */
+export function ImportButtons({ route, title, onDone }: ImportTarget & { onDone?: (created: number) => void }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className={btn} onClick={() => void importer.template(def)}>
+      <button type="button" className={btn} onClick={() => void importer.template({ route, title })}>
         {t('import.template')}
       </button>
       <button type="button" className={btn} onClick={() => input.current?.click()}>
@@ -25,7 +25,7 @@ export function ImportButtons<Row>({ def, route, onDone }: { def: ImportDef<Row>
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = ''; // picking the same file again must still fire
-          if (file) void importer.run(def, file, { route, onDone });
+          if (file) void importer.run({ route, title }, file, { onDone });
         }}
       />
     </>

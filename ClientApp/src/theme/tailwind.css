@@ -1,7 +1,8 @@
 /* Tailwind v4 without preflight: its reset would restyle Ionic's light-DOM elements. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+/* Not in a layer on purpose: Ionic's CSS is unlayered, and layered utilities would lose to its `button` reset. */
+@import 'tailwindcss/utilities.css';
 
 /* `.dark` on <html> (set by theme.ts) drives every `dark:` utility. */
 @custom-variant dark (&:where(.dark, .dark *));
