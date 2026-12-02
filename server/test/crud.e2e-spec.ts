@@ -260,6 +260,11 @@ describe('createCrudController + /bulk', () => {
       lying.writeUInt32LE(lying.readUInt32LE(p + 24) - 1, p + 24);
       expect((await upload('admin', lying).expect(400)).body.error.code).toBe('IMPORT_WRONG_TEMPLATE');
 
+      // Anything ambiguous to a ZIP parser is refused: bytes after the end record, or a bomb glued in front.
+      const good = await filled(['ok-row']);
+      expect((await upload('admin', Buffer.concat([good, Buffer.from('trailing')])).expect(400)).body.error.code).toBe('IMPORT_WRONG_TEMPLATE');
+      expect((await upload('admin', Buffer.concat([bomb, good])).expect(400)).body.error.code).toBe('IMPORT_WRONG_TEMPLATE');
+
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load((await template()) as unknown as ArrayBuffer);
       wb.worksheets.find((w) => w.name !== '__import')!.getCell(50_000, 1).value = 'far away';
