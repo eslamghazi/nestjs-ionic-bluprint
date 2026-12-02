@@ -1,8 +1,8 @@
-import { desc, eq, type InferInsertModel, type InferSelectModel } from 'drizzle-orm';
+import { and, desc, eq, inArray, type InferInsertModel, type InferSelectModel } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 
-import { paginate, type ListConfig, type ListQuery } from './paginate.js';
+import { buildQuery, paginate, type ListConfig, type ListQuery } from './paginate.js';
 
 type Table = PgTable & { id: AnyPgColumn };
 
@@ -41,6 +41,17 @@ export abstract class BaseRepository<T extends Table> {
   /** Search, filter, sort and page in one call; see paginate.ts for the query contract. */
   page(q: ListQuery, config: ListConfig<T>) {
     return paginate(this.db, this.table, q, config);
+  }
+
+  /** Every row of the list's current view (same where/order as `page`, no paging), capped; `ids` narrows to a selection. */
+  async exportRows(q: Pick<ListQuery, 'search' | 'sort' | 'filters'>, config: ListConfig<T>, ids: string[] | undefined, cap: number): Promise<InferSelectModel<T>[]> {
+    const { where, order } = buildQuery(this.table, q, config);
+    return this.q
+      .select()
+      .from(this.table)
+      .where(ids ? and(where, inArray(this.table.id, ids)) : where)
+      .orderBy(...order)
+      .limit(cap);
   }
 
   async create(values: InferInsertModel<T>): Promise<InferSelectModel<T>> {

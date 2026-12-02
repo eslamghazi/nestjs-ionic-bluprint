@@ -21,6 +21,10 @@ export abstract class BaseService<T extends Table, R extends BaseRepository<T> =
     return this.repo.page(q, config);
   }
 
+  exportRows(q: Pick<ListQuery, 'search' | 'sort' | 'filters'>, config: ListConfig<T>, ids: string[] | undefined, cap: number) {
+    return this.repo.exportRows(q, config, ids, cap);
+  }
+
   async get(id: string): Promise<InferSelectModel<T>> {
     const row = await this.repo.findById(id);
     if (!row) throw new NotFoundException(`${this.entityName} not found`);

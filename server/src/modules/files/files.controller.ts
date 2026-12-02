@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { RawResponse } from '../../common/api-response.js';
 import type { FileRecord, User } from '../../db/schema.js';
 import { CATEGORY_NAMES } from './file-categories.js';
+import { AuditService } from '../audit/audit.service.js';
 import { FilePolicy } from './file.policy.js';
 import { FilesService } from './files.service.js';
 
@@ -38,6 +39,7 @@ export class FilesController {
   constructor(
     private readonly files: FilesService,
     private readonly authz: AuthorizationService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -63,6 +65,7 @@ export class FilesController {
       length: length ? Number(length) : undefined,
       body: req,
     });
+    await this.audit.log({ actorId: actor.id, action: 'file.uploaded', entity: 'file', entityId: saved.id, entityLabel: saved.originalName, after: { ...toPublic(saved) } });
     return toPublic(saved);
   }
 
@@ -96,5 +99,6 @@ export class FilesController {
     const file = await this.files.get(id);
     await this.authz.authorize(FilePolicy, 'delete', actor, file);
     await this.files.removeWithData(file);
+    await this.audit.log({ actorId: actor.id, action: 'file.deleted', entity: 'file', entityId: file.id, entityLabel: file.originalName, before: { ...toPublic(file) } });
   }
 }

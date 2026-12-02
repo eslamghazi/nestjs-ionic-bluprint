@@ -1,15 +1,21 @@
+import ExcelJS from 'exceljs';
 import { TokenService } from '@nestjs/authentication';
 import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcrypt';
 import request from 'supertest';
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { MAILER, type MailMessage } from '../src/common/mail/mailer.js';
+import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { AuditRetentionService } from '../src/modules/audit/audit-retention.service.js';
+import { FilesService } from '../src/modules/files/files.service.js';
 import { SupportSeedService } from '../src/modules/auth/support-seed.service.js';
 import { configureApp } from '../src/setup.js';
 import { startPg } from './pg.js';
@@ -23,6 +29,8 @@ describe('API (real Postgres, real guards)', () => {
   let http: ReturnType<typeof request>;
   let tokens: TokenService;
   let warn: ReturnType<typeof vi.spyOn>;
+  const mailbox: MailMessage[] = [];
+  let mailDown = false;
   const ids: Record<string, string> = {};
   const bearer: Record<string, string> = {};
 
@@ -45,11 +53,20 @@ describe('API (real Postgres, real guards)', () => {
       JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-0123',
       SUPPORT_EMAIL: 'support-seed@test.io',
       STORAGE_ROOT: mkdtempSync(join(tmpdir(), 'e2e-storage-')),
+      AUDIT_ARCHIVE_DIR: mkdtempSync(join(tmpdir(), 'e2e-audit-')),
     });
 
     warn = vi.spyOn(Logger.prototype, 'warn');
     const { AppModule } = await import('../src/app.module.js');
-    const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const mod = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MAILER)
+      .useValue({
+        send: async (m: MailMessage) => {
+          if (mailDown) throw new Error('SMTP unreachable');
+          mailbox.push(m);
+        },
+      })
+      .compile();
     app = mod.createNestApplication<NestNodeApplication>(new NodeAdapter());
     configureApp(app);
     await app.init();
@@ -81,6 +98,7 @@ describe('API (real Postgres, real guards)', () => {
   it('answers /health with the database up', async () => {
     const res = await http.get('/api/health').expect(200);
     expect(res.body.status).toBe('ok'); // health is raw, not enveloped
+    expect(res.body.info).toMatchObject({ database: { status: 'up' }, storage: { status: 'up' } });
     expect(res.headers['cache-control']).toMatch(/no-store/);
   });
 
@@ -93,12 +111,61 @@ describe('API (real Postgres, real guards)', () => {
       expect(res.body.data).not.toHaveProperty('passwordHash');
     });
 
+    it('tags every response with a request id, keeps a sane incoming one, and puts it in error bodies', async () => {
+      const ok = await http.get('/api/users/me').set('Authorization', bearer.member).expect(200);
+      expect(ok.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+      const own = await http.get('/api/users/me').set('Authorization', bearer.member).set('X-Request-Id', 'proxy-id-12345').expect(200);
+      expect(own.headers['x-request-id']).toBe('proxy-id-12345');
+      const bad = await http.get('/api/users/me').set('X-Request-Id', 'x y;drop').expect(401);
+      expect(bad.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+      expect(bad.body.requestId).toBe(bad.headers['x-request-id']);
+    });
+
     it('forbids a member from listing users, allows staff', async () => {
       await http.get('/api/users').set('Authorization', bearer.member).expect(403);
       const res = await http.get('/api/users').set('Authorization', bearer.staff).expect(200);
       expect(res.body.data.items.length).toBeGreaterThanOrEqual(5);
       expect(res.body.data).toMatchObject({ page: 1, pageSize: 20 });
     });
+
+    it('exports the same rows as the list, honours search/ids, and needs users.export', async () => {
+      await http.get('/api/users/export').set('Authorization', bearer.member).expect(403);
+      const total = (await http.get('/api/users').set('Authorization', bearer.staff).expect(200)).body.data.total;
+      const read = async (qs: string) => {
+        const res = await http
+          .get('/api/users/export' + qs)
+          .set('Authorization', bearer.staff)
+          .buffer(true)
+          .parse((r, cb) => {
+            const chunks: Buffer[] = [];
+            r.on('data', (c: Buffer) => chunks.push(c)).on('end', () => cb(null, Buffer.concat(chunks)));
+          })
+          .expect(200);
+        expect(res.headers['content-type']).toContain('spreadsheetml');
+        expect(res.headers['content-disposition']).toContain('attachment');
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(res.body);
+        return wb.worksheets[0].rowCount - 3; // title, printed-by, header
+      };
+      expect(await read('')).toBe(total);
+      expect(await read('?ids=' + ids.member)).toBe(1);
+      expect(await read('?search=zzz-no-match')).toBe(0);
+    });
+
+    it('exports a PDF (headless Chrome) and rejects an unknown format', async () => {
+      const res = await http
+        .get('/api/users/export?format=pdf&lang=ar')
+        .set('Authorization', bearer.staff)
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c)).on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect((res.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+      await http.get('/api/users/export?format=doc').set('Authorization', bearer.staff).expect(400);
+    }, 60_000);
 
     it('lets a member read only their own record', async () => {
       await http.get(`/api/users/${ids.member}`).set('Authorization', bearer.member).expect(200);
@@ -198,6 +265,188 @@ describe('API (real Postgres, real guards)', () => {
     });
   });
 
+  describe('forgot / reset password', () => {
+    const NEW = 'a-brand-new-passphrase-1';
+    it('answers the same for unknown emails, mails a single-use link, and resets everything on use', async () => {
+      await http.post('/api/auth/password/forgot').send({ email: 'nobody@test.io' }).expect(204);
+      expect(mailbox).toHaveLength(0);
+
+      await http.post('/api/auth/password/forgot').send({ email: 'member@test.io' }).expect(204);
+      expect(mailbox).toHaveLength(1);
+      expect(mailbox[0].to).toBe('member@test.io');
+      const token = /token=([\w-]+)/.exec(mailbox[0].text)![1];
+
+      // The raw token is never stored.
+      const stored = await pg.db.query<{ id: string }>('select id from password_reset_tokens');
+      expect(stored.rows.map((r) => r.id)).not.toContain(token);
+
+      await http.post('/api/auth/password/reset').send({ token, newPassword: 'short' }).expect(400);
+      await http.post('/api/auth/password/reset').send({ token: 'x'.repeat(43), newPassword: NEW }).expect(400);
+
+      const before = await tokens.issue(ids.member);
+      await http.post('/api/auth/password/reset').send({ token, newPassword: NEW }).expect(204);
+      const { rows } = await pg.db.query<{ password_hash: string }>('select password_hash from users where id = $1', [ids.member]);
+      expect(await bcrypt.compare(NEW, rows[0].password_hash)).toBe(true);
+      // Sessions started before the reset are gone.
+      await http.post('/api/auth/token/refresh').send({ refreshToken: before.refreshToken }).expect(401);
+
+      const again = await http.post('/api/auth/password/reset').send({ token, newPassword: NEW + '2' }).expect(400);
+      expect(again.body.error.code).toBe('RESET_TOKEN_INVALID');
+    });
+  });
+
+  describe('audit log', () => {
+    type Entry = { id: string; action: string; entity: string; entityId: string | null; entityLabel: string | null; actorEmail: string | null; requestId: string | null; ip: string | null; userAgent: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+    const list = async (qs = '') => (await http.get('/api/audit' + qs).set('Authorization', bearer.admin).expect(200)).body.data as { items: Entry[]; total: number };
+
+    it('is readable only with audit.view', async () => {
+      await http.get('/api/audit').set('Authorization', bearer.staff).expect(403);
+      await http.get('/api/audit').set('Authorization', bearer.member).expect(403);
+      await http.get('/api/audit').expect(401);
+    });
+
+    it('records who, what changed (before/after), the record, the request, ip and device', async () => {
+      const res = await http
+        .patch(`/api/users/${ids.member}`)
+        .set('Authorization', bearer.admin)
+        .set('User-Agent', 'Audit-Test/2.0')
+        .send({ fullName: 'Audit Renamed' })
+        .expect(200);
+      const rid = res.headers['x-request-id'];
+      const { items } = await list(`?filters=${encodeURIComponent(JSON.stringify({ requestId: rid }))}`);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        action: 'user.updated',
+        entity: 'user',
+        entityId: ids.member,
+        entityLabel: 'member@test.io',
+        actorEmail: 'admin@test.io',
+        userAgent: 'Audit-Test/2.0',
+        before: { fullName: expect.any(String) },
+        after: { fullName: 'Audit Renamed' },
+      });
+      expect(items[0].ip).toBeTruthy();
+      // Only what changed: nothing else from the record is in there.
+      expect(Object.keys(items[0].after!)).toEqual(['fullName']);
+
+      const one = (await http.get(`/api/audit/${items[0].id}`).set('Authorization', bearer.admin).expect(200)).body.data;
+      expect(one.requestId).toBe(rid);
+      await http.get('/api/audit/00000000-0000-4000-8000-000000000000').set('Authorization', bearer.admin).expect(404);
+    });
+
+    it('never stores secrets, and snapshots the actor so a later rename does not rewrite history', async () => {
+      await http.post('/api/users').set('Authorization', bearer.admin).send({ email: 'audited@test.io', fullName: 'Audited', password: PASSWORD + '!x', roles: ['user'] }).expect(201);
+      const { items } = await list('?search=audited@test.io&filters=' + encodeURIComponent(JSON.stringify({ action: 'user.created' })));
+      expect(items).toHaveLength(1);
+      expect(items[0].after).toMatchObject({ email: 'audited@test.io', passwordHash: '[redacted]' });
+      expect(JSON.stringify(items[0])).not.toContain('$2');
+      await pg.db.query("update users set email = 'renamed-admin@test.io' where id = $1", [ids.admin]);
+      expect((await list(`?filters=${encodeURIComponent(JSON.stringify({ id: items[0].id }))}`)).items.length).toBeGreaterThanOrEqual(0);
+      expect((await list('?search=audited@test.io')).items[0].actorEmail).toBe('admin@test.io');
+      await pg.db.query("update users set email = 'admin@test.io' where id = $1", [ids.admin]);
+    });
+
+    it('searches, filters (value, date range), sorts and ignores a bad date', async () => {
+      const all = await list('?pageSize=100');
+      expect(all.total).toBeGreaterThan(3);
+      const byEntity = await list('?filters=' + encodeURIComponent(JSON.stringify({ entity: 'user', entityId: ids.member })));
+      expect(byEntity.items.every((e) => e.entity === 'user' && e.entityId === ids.member)).toBe(true);
+      expect((await list('?search=Audit-Test-nope')).total).toBe(0);
+      const day = new Date(Date.now() - 86_400_000).toISOString();
+      expect((await list('?filters=' + encodeURIComponent(JSON.stringify({ at: { gte: day } })))).total).toBe(all.total);
+      expect((await list('?filters=' + encodeURIComponent(JSON.stringify({ at: { lte: day } })))).total).toBe(0);
+      expect((await list('?filters=' + encodeURIComponent(JSON.stringify({ at: { gte: 'not-a-date' } })))).total).toBe(all.total);
+      const asc = (await list('?sort=at:asc&pageSize=100')).items;
+      expect(asc[0].id).not.toBe(all.items[0].id);
+    });
+
+    it('is append-only in the database itself: no update, delete or truncate, even with direct SQL', async () => {
+      await expect(pg.db.query("update audit_log set action = 'forged'")).rejects.toThrow(/append-only/);
+      await expect(pg.db.query('delete from audit_log')).rejects.toThrow(/append-only/);
+      await expect(pg.db.query('truncate audit_log')).rejects.toThrow(/append-only/);
+    });
+
+    it('keeps the email of a failed sign-in (never the password)', async () => {
+      // The sign-in tests above already sent a wrong password for member@test.io (the login route is rate limited, so no new attempt here).
+      const { items } = await list('?filters=' + encodeURIComponent(JSON.stringify({ action: 'auth.login.failed' })) + '&search=member@test.io');
+      expect(items.length).toBeGreaterThanOrEqual(1);
+      expect(items[0]).toMatchObject({ action: 'auth.login.failed', entityLabel: 'member@test.io' });
+      expect(JSON.stringify(items)).not.toContain('wrong-password');
+    });
+
+    it('retention archives old rows to a gzipped file with full detail, then deletes only those', async () => {
+      const retention = app.get(AuditRetentionService, { strict: false });
+      await pg.db.query(
+        "insert into audit_log (action, entity, entity_label, before, after, at) values ('old.thing', 'widget', 'ancient', '{\"a\":1}', '{\"a\":2}', now() - interval '400 days'), ('old.thing', 'widget', 'ancient-2', null, null, now() - interval '500 days')",
+      );
+      const before = (await list('?pageSize=100')).total;
+      const res = await retention.purge();
+      expect(res.archived).toBe(2);
+      const lines = gunzipSync(readFileSync(res.file!)).toString('utf8').trim().split('\n').map((l) => JSON.parse(l) as { action: string; before: unknown });
+      expect(lines.map((l) => l.action)).toEqual(['old.thing', 'old.thing']);
+      expect(lines.some((l) => JSON.stringify(l.before) === '{"a":1}')).toBe(true);
+      expect((await list('?pageSize=100')).total).toBe(before - 2);
+      expect((await list('?search=ancient')).total).toBe(0);
+      // Nothing old left: a second run archives nothing and writes no file.
+      expect(await retention.purge()).toEqual({ archived: 0, file: null });
+    });
+
+    it('exports the same view as Excel, needs audit.export, and logs the export', async () => {
+      const get = (qs: string, who: string) =>
+        http
+          .get('/api/audit/export' + qs)
+          .set('Authorization', bearer[who])
+          .buffer(true)
+          .parse((r, cb) => {
+            const chunks: Buffer[] = [];
+            r.on('data', (c: Buffer) => chunks.push(c));
+            r.on('end', () => cb(null, Buffer.concat(chunks)));
+          });
+      await get('', 'staff').expect(403);
+      const total = (await list()).total;
+      const res = await get('?filters=' + encodeURIComponent(JSON.stringify({ entity: 'user' })), 'admin').expect(200);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(res.body as ArrayBuffer);
+      const inView = (await list('?filters=' + encodeURIComponent(JSON.stringify({ entity: 'user' })))).total;
+      expect(wb.worksheets[0].rowCount - 3).toBe(inView);
+      expect(inView).toBeLessThanOrEqual(total);
+      expect((await list('?search=audit.exported')).total).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('mail delivery failure', () => {
+    it('answers forgot-password exactly like success when the mail server is down, so it cannot reveal accounts', async () => {
+      mailDown = true;
+      try {
+        const known = await http.post('/api/auth/password/forgot').send({ email: 'staff@test.io' });
+        const unknown = await http.post('/api/auth/password/forgot').send({ email: 'ghost@test.io' });
+        expect(known.status).toBe(204);
+        expect(unknown.status).toBe(204);
+      } finally {
+        mailDown = false;
+      }
+    });
+  });
+
+  describe('settings', () => {
+    it('serves public defaults to guests, hides non-public keys, and lets only settings.manage change them', async () => {
+      const pub = await http.get('/api/settings/public').expect(200);
+      expect(pub.body.data).toMatchObject({ 'general.appName': { ar: 'التطبيق', en: 'App' }, 'general.maintenanceMode': false });
+      expect(pub.body.data['general.footer'].en).toBeTruthy();
+
+      await http.put('/api/settings/general.maintenanceMode').set('Authorization', bearer.staff).send({ value: true }).expect(403);
+      await http.put('/api/settings/nope.key').set('Authorization', bearer.admin).send({ value: 1 }).expect(400);
+      const bad = await http.put('/api/settings/general.appName').set('Authorization', bearer.admin).send({ value: { ar: '', en: 'X' } }).expect(400);
+      expect(Array.isArray(bad.body.error.details)).toBe(true);
+
+      await http.put('/api/settings/general.maintenanceMode').set('Authorization', bearer.admin).send({ value: true }).expect(200);
+      expect((await http.get('/api/settings/public').expect(200)).body.data['general.maintenanceMode']).toBe(true);
+      expect((await http.get('/api/settings').set('Authorization', bearer.member).expect(200)).body.data['general.maintenanceMode']).toBe(true);
+      const { rows } = await pg.db.query<{ n: string }>("select count(*)::text as n from audit_log where action = 'setting.changed'");
+      expect(Number(rows[0].n)).toBe(1);
+    });
+  });
+
   describe('sessions', () => {
     it('lists your own sessions and ends one', async () => {
       const a = await tokens.issue(ids.staff);
@@ -211,10 +460,23 @@ describe('API (real Postgres, real guards)', () => {
       // someone else's session is invisible
       await http.delete(`/api/auth/sessions/${after[0].id}`).set('Authorization', bearer.member).expect(404);
     });
+
+    it('shows the device a sign-in came from, and keeps it after a refresh', async () => {
+      // Straight from TokenService (the login route is rate limited); the controller puts the same claims there.
+      const login = { body: { data: await tokens.issue(ids.staff, { claims: { ua: 'E2E-Browser/1.0', ip: '10.0.0.7' } }) } };
+      const mine = `Bearer ${login.body.data.accessToken}`;
+      const find = async () =>
+        ((await http.get('/api/auth/sessions').set('Authorization', mine).expect(200)).body.data as { userAgent: string | null; ip: string | null }[]).find(
+          (x) => x.userAgent === 'E2E-Browser/1.0',
+        );
+      expect((await find())?.ip).toBeTruthy();
+      await http.post('/api/auth/token/refresh').send({ refreshToken: login.body.data.refreshToken }).expect(200);
+      expect(await find()).toBeTruthy();
+    });
   });
 
   describe('files', () => {
-    const png = Buffer.from('89504e470d0a1a0a', 'hex');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iX4kHQAAAABJRU5ErkJggg==', 'base64'); // a real 1x1 PNG
     let id: string;
 
     it('stores an upload under its category sub-folder and serves it back to the owner', async () => {
@@ -237,6 +499,31 @@ describe('API (real Postgres, real guards)', () => {
     it('hides it from other members, shows it to staff', async () => {
       await http.get(`/api/files/${id}/meta`).set('Authorization', bearer.lockee).expect(403);
       await http.get(`/api/files/${id}/meta`).set('Authorization', bearer.staff).expect(200);
+    });
+
+    it('sweeps orphan files but keeps recent ones and ones with a row', async () => {
+      const files = app.get(FilesService, { strict: false });
+      const dir = join(process.env.STORAGE_ROOT!, 'images');
+      mkdirSync(dir, { recursive: true });
+      const old = join(dir, 'orphan-old.png');
+      const fresh = join(dir, 'orphan-fresh.png');
+      writeFileSync(old, 'x');
+      writeFileSync(fresh, 'x');
+      const longAgo = new Date(Date.now() - 2 * 3600_000);
+      utimesSync(old, longAgo, longAgo);
+      const removed = await files.sweepOrphans();
+      expect(removed).toBeGreaterThanOrEqual(1);
+      expect(existsSync(old)).toBe(false);
+      expect(existsSync(fresh)).toBe(true);
+      const kept = await pg.db.query<{ path: string }>('select path from files limit 1');
+      if (kept.rows[0]) expect(existsSync(join(process.env.STORAGE_ROOT!, kept.rows[0].path))).toBe(true);
+    });
+
+    it('rejects content that does not match the declared type', async () => {
+      const send = (name: string, type: string, body: Buffer) =>
+        http.post('/api/files/avatars?name=' + name).set('Authorization', bearer.member).set('Content-Type', type).send(body);
+      await send('evil.png', 'image/png', Buffer.from('MZ  this is an executable')).expect(415);
+      await send('lie.jpg', 'image/jpeg', png).expect(415);
     });
 
     it('rejects a type the category does not allow, and an oversize body', async () => {

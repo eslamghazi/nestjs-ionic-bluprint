@@ -18,6 +18,10 @@ export class UserPolicy implements PolicyBefore<User> {
     return can(user, 'users.list');
   }
 
+  export(user: User | null) {
+    return can(user, 'users.export');
+  }
+
   create(user: User | null) {
     return can(user, 'users.create');
   }

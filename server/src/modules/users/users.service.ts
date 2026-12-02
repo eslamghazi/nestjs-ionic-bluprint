@@ -4,10 +4,23 @@ import { can, effectivePermissions, rankOf, rolePermissions, RANK, type Permissi
 import type { User } from '../../db/schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CredentialsService } from '../auth/credentials.service.js';
+import type { Readable } from 'node:stream';
+import { changes, snapshot } from '../../common/audit-diff.js';
+import { exportStream } from '../../common/crud/export-file.js';
+import type { ExportColumn, ExportQuery } from '../../common/crud/export.js';
 import type { ListQuery } from '../../common/crud/paginate.js';
 import type { CreateUserDto, PrivilegesDto, PublicUser, UpdateUserDto } from './users.dto.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { UserPolicy } from './user.policy.js';
 import { UsersRepository } from './users.repository.js';
+
+const EXPORT_COLUMNS: ExportColumn[] = [
+  { key: 'email', header: { ar: 'البريد الإلكتروني', en: 'Email' }, width: 32 },
+  { key: 'fullName', header: { ar: 'الاسم', en: 'Name' }, width: 28 },
+  { key: 'roles', header: { ar: 'الأدوار', en: 'Roles' }, format: (r) => (r.roles as string[]).join(', ') },
+  { key: 'locale', header: { ar: 'اللغة', en: 'Language' }, width: 10 },
+  { key: 'createdAt', header: { ar: 'تاريخ الإنشاء', en: 'Created' }, format: (r) => (r.createdAt as Date).toISOString().slice(0, 10), width: 14 },
+];
 
 export const toPublic = (u: User): PublicUser => ({
   id: u.id,
@@ -43,11 +56,22 @@ export class UsersService {
     private readonly repo: UsersRepository,
     private readonly authz: AuthorizationService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   async list(query: ListQuery) {
     const page = await this.repo.page(query);
     return { ...page, items: page.items.map(toPublic) };
+  }
+
+  /** The current view (same search/sort/filters as the list, no paging) as a file stream. Audited. */
+  async exportFile(actor: User, q: ExportQuery): Promise<Readable> {
+    return exportStream(
+      q,
+      (cap) => this.repo.export(q, q.ids, cap),
+      { title: { ar: 'المستخدمون', en: 'Users' }, columns: EXPORT_COLUMNS, printedBy: actor.fullName, footer: (await this.settings.get('general.footer')) as { ar: string; en: string } },
+      (n) => this.audit.log({ actorId: actor.id, action: 'user.exported', entity: 'user', payload: { format: q.format, search: q.search, filters: q.filters, ids: q.ids, rows: n } }),
+    );
   }
 
   async get(actor: User, id: string) {
@@ -68,7 +92,7 @@ export class UsersService {
       locale: dto.locale,
       passwordHash: await CredentialsService.hash(dto.password),
     });
-    await this.audit.log({ actorId: actor.id, action: 'user.created', entity: 'user', entityId: user.id, payload: { roles: dto.roles } });
+    await this.audit.log({ actorId: actor.id, action: 'user.created', entity: 'user', entityId: user.id, entityLabel: user.email, before: null, after: snapshot(user) });
     return toPublic(user);
   }
 
@@ -82,7 +106,7 @@ export class UsersService {
     }
 
     const updated = await this.repo.update(id, dto);
-    await this.audit.log({ actorId: actor.id, action: 'user.updated', entity: 'user', entityId: id, payload: { fields: Object.keys(dto) } });
+    await this.audit.log({ actorId: actor.id, action: 'user.updated', entity: 'user', entityId: id, entityLabel: target.email, ...changes(target, updated!) });
     return toPublic(updated!);
   }
 
@@ -93,7 +117,7 @@ export class UsersService {
     assertOutranks(actor, target);
 
     const updated = await this.repo.update(id, { disabledAt: disabled ? new Date() : null });
-    await this.audit.log({ actorId: actor.id, action: disabled ? 'user.disabled' : 'user.enabled', entity: 'user', entityId: id });
+    await this.audit.log({ actorId: actor.id, action: disabled ? 'user.disabled' : 'user.enabled', entity: 'user', entityId: id, entityLabel: target.email, ...changes({ disabledAt: target.disabledAt }, { disabledAt: updated!.disabledAt }) });
     return toPublic(updated!);
   }
 
@@ -122,7 +146,7 @@ export class UsersService {
       deny: [...new Set(dto.deny)].filter((p) => base.has(p)),
     };
     const updated = await this.repo.update(id, { privileges });
-    await this.audit.log({ actorId: actor.id, action: 'user.privileges.changed', entity: 'user', entityId: id, payload: privileges });
+    await this.audit.log({ actorId: actor.id, action: 'user.privileges.changed', entity: 'user', entityId: id, entityLabel: target.email, ...changes({ privileges: target.privileges }, { privileges }) });
     return this.privilegeView(updated!);
   }
 

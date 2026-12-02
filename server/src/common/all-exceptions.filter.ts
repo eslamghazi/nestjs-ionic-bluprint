@@ -15,7 +15,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const { httpAdapter } = this.adapterHost;
     const ctx = host.switchToHttp();
-    const req = ctx.getRequest<{ method?: string; url?: string }>();
+    const req = ctx.getRequest<{ method?: string; url?: string; id?: string }>();
 
     let statusCode: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Internal server error';
@@ -36,7 +36,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         }
       }
     } else {
-      this.logger.error(`${req.method} ${req.url}`, exception instanceof Error ? exception.stack : exception);
+      this.logger.error(`${req.method} ${req.url} rid=${req.id}`, exception instanceof Error ? exception.stack : exception);
     }
 
     const failure: ApiFailure = {
@@ -51,6 +51,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       },
       path: req.url ?? '',
       timestamp: new Date().toISOString(),
+      ...(req.id ? { requestId: req.id } : {}),
     };
     httpAdapter.reply(ctx.getResponse(), failure, statusCode);
   }

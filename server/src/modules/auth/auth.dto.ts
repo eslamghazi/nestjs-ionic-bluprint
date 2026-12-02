@@ -17,6 +17,15 @@ export const changePasswordSchema = z.object({
 });
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
 
+export const forgotPasswordSchema = z.object({ email: z.string().email().toLowerCase() });
+export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  newPassword: z.string().min(12).max(200),
+});
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
+
 /** Response of sign-in and refresh; documented so the generated client is typed. */
 export const tokenPairSchema = z.object({
   accessToken: z.string(),

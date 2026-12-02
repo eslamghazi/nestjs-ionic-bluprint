@@ -71,8 +71,9 @@ export class DrizzleRefreshTokenStore implements RefreshTokenStore {
 
   /** A session is a refresh-token family: one per sign-in, rotated on every refresh. */
   async listSessions(userId: string) {
-    const rows = await this.db.execute<{ family_id: string; started_at: Date; last_used_at: Date; expires_at: Date }>(sql`
-      select family_id, min(created_at) as started_at, max(created_at) as last_used_at, max(family_expires_at) as expires_at
+    const rows = await this.db.execute<{ family_id: string; started_at: Date; last_used_at: Date; expires_at: Date; claims: { ua?: string; ip?: string } | null }>(sql`
+      select family_id, min(created_at) as started_at, max(created_at) as last_used_at, max(family_expires_at) as expires_at,
+        (array_agg(claims order by created_at))[1] as claims
       from ${refreshTokens}
       where user_id = ${userId} and family_expires_at > now()
         and family_id not in (select family_id from ${revokedTokenFamilies})
@@ -82,6 +83,8 @@ export class DrizzleRefreshTokenStore implements RefreshTokenStore {
       startedAt: new Date(r.started_at).toISOString(),
       lastUsedAt: new Date(r.last_used_at).toISOString(),
       expiresAt: new Date(r.expires_at).toISOString(),
+      userAgent: r.claims?.ua || null,
+      ip: r.claims?.ip || null,
     }));
   }
 

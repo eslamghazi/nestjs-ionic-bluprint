@@ -75,12 +75,8 @@ export const pageSchema = <S extends ZodType>(item: S) =>
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
-export async function paginate<T extends PgTable>(
-  db: NodePgDatabase,
-  table: T,
-  q: ListQuery,
-  config: ListConfig<T>,
-): Promise<Page<InferSelectModel<T>>> {
+/** The where + order of a list request. List and export both use it, so they can never disagree on "the current view". */
+export function buildQuery<T extends PgTable>(table: T, q: Pick<ListQuery, 'search' | 'sort' | 'filters'>, config: ListConfig<T>) {
   const cols = table as unknown as Record<string, AnyPgColumn>;
   const allowed = (keys: string[] | undefined, key: string) => (keys?.includes(key) ? cols[key] : undefined);
   const conditions: SQL[] = config.where ? [config.where] : [];
@@ -93,13 +89,16 @@ export async function paginate<T extends PgTable>(
   for (const [key, v] of Object.entries(q.filters)) {
     const col = allowed(config.filterable, key);
     if (!col) continue; // unknown filters are ignored, not an error: clients may send a superset
-    if (Array.isArray(v)) conditions.push(inArray(col, v));
-    else if (typeof v === 'object') {
-      if (v.gt) conditions.push(gt(col, v.gt));
-      if (v.gte) conditions.push(gte(col, v.gte));
-      if (v.lt) conditions.push(lt(col, v.lt));
-      if (v.lte) conditions.push(lte(col, v.lte));
-    } else conditions.push(eq(col, v));
+    // A date column given something that is not a date would reach Postgres as a 500: ignore it like an unknown filter.
+    const valid = (x: unknown) => !/Timestamp|Date/.test(col.columnType) || !Number.isNaN(Date.parse(String(x)));
+    if (Array.isArray(v)) {
+      if (v.every(valid)) conditions.push(inArray(col, v));
+    } else if (typeof v === 'object') {
+      if (v.gt && valid(v.gt)) conditions.push(gt(col, v.gt));
+      if (v.gte && valid(v.gte)) conditions.push(gte(col, v.gte));
+      if (v.lt && valid(v.lt)) conditions.push(lt(col, v.lt));
+      if (v.lte && valid(v.lte)) conditions.push(lte(col, v.lte));
+    } else if (valid(v)) conditions.push(eq(col, v));
   }
 
   const order = q.sort.flatMap((s) => {
@@ -113,7 +112,16 @@ export async function paginate<T extends PgTable>(
   const id = cols.id;
   if (id) order.push(asc(id)); // a stable tiebreaker, or pages can repeat or skip rows
 
-  const where = conditions.length ? and(...conditions) : undefined;
+  return { where: conditions.length ? and(...conditions) : undefined, order };
+}
+
+export async function paginate<T extends PgTable>(
+  db: NodePgDatabase,
+  table: T,
+  q: ListQuery,
+  config: ListConfig<T>,
+): Promise<Page<InferSelectModel<T>>> {
+  const { where, order } = buildQuery(table, q, config);
   // Drizzle's generic builder types do not survive a generic table, hence the loose handle.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d = db as any;

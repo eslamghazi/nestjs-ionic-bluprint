@@ -47,14 +47,30 @@ export const auditLog = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     actorId: uuid('actor_id').references(() => users.id),
+    /** Who it was at the time (snapshot): renames and disables later do not rewrite history. */
+    actorEmail: text('actor_email'),
+    actorName: text('actor_name'),
     action: text().notNull(),
     entity: text().notNull(),
     entityId: text('entity_id'),
+    /** Human-readable name of the record, so the log reads without joins and survives deletes. */
+    entityLabel: text('entity_label'),
+    /** What changed: old and new values of the changed fields only (secrets redacted). Create: before null. Delete: after null. */
+    before: jsonb().$type<Record<string, unknown>>(),
+    after: jsonb().$type<Record<string, unknown>>(),
     payload: jsonb().$type<Record<string, unknown>>(),
     ip: text(),
+    userAgent: text('user_agent'),
+    /** Same id as the X-Request-Id header and the access log: ties every row of one request together. */
+    requestId: text('request_id'),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('audit_log_entity_idx').on(t.entity, t.entityId), index('audit_log_at_idx').on(t.at)],
+  (t) => [
+    index('audit_log_entity_idx').on(t.entity, t.entityId),
+    index('audit_log_at_idx').on(t.at),
+    index('audit_log_actor_idx').on(t.actorId),
+    index('audit_log_request_idx').on(t.requestId),
+  ],
 );
 
 /** Metadata for files on disk; `path` is relative to STORAGE_ROOT: `<category>/<yyyy>/<mm>/<uuid><ext>`. */
@@ -73,7 +89,29 @@ export const files = pgTable(
   (t) => [index('files_owner_idx').on(t.ownerId)],
 );
 
+/** One-time password-reset links. `id` is the SHA-256 of the token that was emailed. */
+export const passwordResetTokens = pgTable(
+  'password_reset_tokens',
+  {
+    id: text().primaryKey(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('password_reset_user_idx').on(t.userId)],
+);
+
+/** Application settings: one row per key declared in modules/settings/settings.registry.ts. Missing row = the declared default. */
+export const settings = pgTable('settings', {
+  key: text().primaryKey(),
+  value: jsonb().$type<unknown>().notNull(),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type FileRecord = typeof files.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type AuditEntry = typeof auditLog.$inferInsert;
+export type AuditRecord = typeof auditLog.$inferSelect;

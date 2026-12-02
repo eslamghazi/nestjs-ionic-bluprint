@@ -12,15 +12,19 @@ export const PERMISSIONS = [
   'users.list',
   'users.create',
   'users.update',
+  'users.export',
   'users.disable',
   'users.roles', // assign roles
   'privileges.manage', // grant/deny permissions on other users
   'files.viewAny', // see other people's files
   'settings.manage', // application settings
+  'audit.view', // read the audit log
+  'audit.export', // export the audit log
   'page.dashboard',
   'page.users',
   'page.settings',
   'page.reports',
+  'page.audit',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -34,6 +38,7 @@ const ADMIN: Permission[] = [
   'users.list',
   'users.create',
   'users.update',
+  'users.export',
   'files.viewAny',
   'page.dashboard',
   'page.users',
@@ -41,7 +46,7 @@ const ADMIN: Permission[] = [
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[] | '*'> = {
   superadmin: '*',
-  support: [...ADMIN, 'users.disable', 'users.roles', 'privileges.manage', 'settings.manage', 'page.settings', 'page.reports'],
+  support: [...ADMIN, 'users.disable', 'users.roles', 'privileges.manage', 'settings.manage', 'page.settings', 'page.reports', 'audit.view', 'audit.export', 'page.audit'],
   admin: ADMIN,
   user: ['page.dashboard'],
 };

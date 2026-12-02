@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, type OnModuleInit, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { fileTypeFromFile } from 'file-type';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Env } from '../../config/env.js';
@@ -18,12 +20,17 @@ import { FilesRepository } from './files.repository.js';
  * `absolute()` / `save()` / `open()` (@nestjs/storage) and keep the table as is.
  */
 @Injectable()
-export class FilesService extends BaseService<typeof files, FilesRepository> {
+export class FilesService extends BaseService<typeof files, FilesRepository> implements OnModuleInit {
   private readonly root: string;
 
   constructor(repo: FilesRepository, config: ConfigService<Env, true>) {
     super(repo, 'File');
     this.root = resolve(config.get('STORAGE_ROOT', { infer: true }));
+  }
+
+  /** The root must exist before the first upload and before the health probe checks it is writable. */
+  async onModuleInit() {
+    await mkdir(this.root, { recursive: true });
   }
 
   /** Resolves a stored relative path and refuses anything that escapes the root. */
@@ -62,6 +69,11 @@ export class FilesService extends BaseService<typeof files, FilesRepository> {
     try {
       await pipeline(opts.body, limiter, createWriteStream(abs, { flags: 'wx' }));
       if (size === 0) throw new BadRequestException('Empty file');
+      // The declared Content-Type is the client's word: check the bytes. Text has no signature, so it must have none.
+      const detected = await fileTypeFromFile(abs);
+      if (mime.startsWith('text/') ? detected : detected?.mime !== mime) {
+        throw new UnsupportedMediaTypeException('The file content does not match its declared type');
+      }
       return await this.repo.create({
         category: opts.category,
         originalName: opts.name.slice(0, 255),
@@ -74,6 +86,30 @@ export class FilesService extends BaseService<typeof files, FilesRepository> {
       await rm(abs, { force: true });
       throw err;
     }
+  }
+
+  /**
+   * Deletes files on disk that have no row (a crash between writing the bytes and inserting the row).
+   * Files younger than `minAgeMs` are left alone: an upload in flight has no row yet.
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  async sweepOrphans(minAgeMs = 60 * 60 * 1000): Promise<number> {
+    const rels = (await readdir(this.root, { recursive: true, withFileTypes: true }).catch(() => []))
+      .filter((e) => e.isFile())
+      .map((e) => relative(this.root, join(e.parentPath, e.name)).split(sep).join('/'));
+    let removed = 0;
+    for (let i = 0; i < rels.length; i += 500) {
+      const batch = rels.slice(i, i + 500);
+      const known = await this.repo.knownPaths(batch);
+      for (const rel of batch.filter((p) => !known.has(p))) {
+        const abs = this.absolute(rel);
+        if (Date.now() - (await stat(abs)).mtimeMs < minAgeMs) continue;
+        await rm(abs, { force: true });
+        removed++;
+      }
+    }
+    if (removed) new Logger(FilesService.name).warn(`removed ${removed} orphan file(s)`);
+    return removed;
   }
 
   open(file: FileRecord) {

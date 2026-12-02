@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, StreamableFile } from '@nestjs/common';
+import { RawResponse } from '../../common/api-response.js';
+import { exportQuerySchema, EXPORT_TYPE, type ExportQuery } from '../../common/crud/export.js';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { z } from 'zod';
 import type { User } from '../../db/schema.js';
 import {
   createUserSchema,
@@ -37,6 +38,17 @@ export class UsersController {
   @ApiOkResponse({ standardSchema: pageSchema(publicUserSchema) })
   list(@Query({ schema: listQuerySchema }) query: ListQuery) {
     return this.users.list(query);
+  }
+
+  /** Same query as the list, minus paging: the file is exactly the current view. Declared before :id. */
+  @Get('export')
+  @Can(UserPolicy, 'export')
+  @RawResponse()
+  async export(@CurrentUser() actor: User, @Query({ schema: exportQuerySchema }) q: ExportQuery) {
+    return new StreamableFile(await this.users.exportFile(actor, q), {
+      type: EXPORT_TYPE[q.format],
+      disposition: `attachment; filename="users.${q.format}"`,
+    });
   }
 
   @Post()

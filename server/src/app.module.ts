@@ -12,10 +12,12 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { loadEnv, type Env } from './config/env.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { MailModule } from './common/mail/mailer.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { FilesModule } from './modules/files/files.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { SettingsModule } from './modules/settings/settings.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -59,10 +61,12 @@ import { UsersModule } from './modules/users/users.module.js';
     ScheduleModule.forRoot(),
 
     AuditModule,
+    MailModule,
     UsersModule,
     AuthModule,
     HealthModule,
     FilesModule,
+    SettingsModule,
   ],
   providers: [
     // Without this guard ThrottlerModule is registered but enforces nothing.

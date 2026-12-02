@@ -1,10 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { paginate, type ListQuery } from '../../common/crud/paginate.js';
+import { buildQuery, paginate, type ListConfig, type ListQuery } from '../../common/crud/paginate.js';
 import { users, type NewUser, type User } from '../../db/schema.js';
+
+const LIST_CONFIG: ListConfig<typeof users> = {
+  searchable: ['email', 'fullName'],
+  sortable: ['email', 'fullName', 'createdAt'],
+  filterable: ['locale', 'emailVerified', 'createdAt'],
+  defaultSort: { field: 'createdAt', dir: 'desc' },
+};
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_MINUTES = 15;
@@ -52,12 +59,13 @@ export class UsersRepository {
   }
 
   page(q: ListQuery) {
-    return paginate(this.db, users, q, {
-      searchable: ['email', 'fullName'],
-      sortable: ['email', 'fullName', 'createdAt'],
-      filterable: ['locale', 'emailVerified', 'createdAt'],
-      defaultSort: { field: 'createdAt', dir: 'desc' },
-    });
+    return paginate(this.db, users, q, LIST_CONFIG);
+  }
+
+  /** Every row of the current view (same where/order as the list), capped; ids narrows to a selection. */
+  async export(q: Pick<ListQuery, 'search' | 'sort' | 'filters'>, ids: string[] | undefined, cap: number): Promise<User[]> {
+    const { where, order } = buildQuery(users, q, LIST_CONFIG);
+    return this.db.select().from(users).where(ids ? and(where, inArray(users.id, ids)) : where).orderBy(...order).limit(cap);
   }
 
   async create(input: NewUser): Promise<User> {

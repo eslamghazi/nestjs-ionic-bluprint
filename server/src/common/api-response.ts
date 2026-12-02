@@ -14,6 +14,8 @@ export interface ApiFailure {
   error: { code: string; message: string; details?: unknown };
   path: string;
   timestamp: string;
+  /** Same value as the X-Request-Id response header: quote it when reporting a problem. */
+  requestId?: string;
 }
 
 export const RAW_KEY = 'rawResponse';
