@@ -22,16 +22,35 @@ npm run dev
 Docker: put `POSTGRES_PASSWORD` and `JWT_SECRET` in a root `.env`, then
 `docker compose up -d db && docker compose run --rm migrate && docker compose up -d server`.
 
+## How it fits together
+
+- **Envelope.** Every JSON response is `{ success: true, data }` or `{ success: false, error: { code, message, details? } }`. File downloads use `@RawResponse()`. The client `fetcher` unwraps it and throws `ApiError`.
+- **Roles and permissions** (`server/src/common/permissions.ts`). Roles give default permissions; a user can have extra `grant` / `deny` lists. `page.*` permissions guard client pages too (`ClientApp/src/auth/permissions.tsx`: `useCan`, `RequirePermission`, `ROUTE_PERMISSIONS`). One `support` account is created from `SUPPORT_EMAIL`.
+- **List contract.** Every list takes `page, pageSize, search, sort, filters` and goes through `paginate()` (`common/crud/paginate.ts`). Only whitelisted columns can be searched, sorted or filtered.
+- **Everything on the data runs on the server.** Paging, search, sorting, filtering, export and import are server work; the client sends the table state and shows the result.
+- **Export.** `GET /api/users/export?format=xlsx|pdf&lang=&search=&sort=&filters=&ids=`. Same query as the list without paging. Excel is streamed (`exceljs`); PDF is an HTML report printed by headless Chrome (set `PDF_BROWSER_PATH` or install Chrome). Needs `users.export`, is audited. Any `createCrudController` resource can set `export: { title, columns }` (and an `export` ability) to get the same route. Client: `exporter.download('pdf', { resource: 'users', query: table.params })`.
+- **Import.** A resource built with `createCrudController` can set `import: ImportDef`; that adds `GET /<route>/import/template` and `POST /<route>/import` (the xlsx as the body). Rows are checked with the resource's create schema; one bad row rejects the file and every problem is listed. `POST /<route>/bulk` takes the same rows as JSON. Client: `<ImportButtons route title />`.
+- **Settings.** `modules/settings`: every setting is declared in `settings.registry.ts` (key, Zod schema, default, public or not); nothing else can be stored. `GET /api/settings/public` (no sign-in), `GET /api/settings` (public ones, or all with `settings.manage`), `PUT /api/settings/:key`. Changes are audited and cached. Server code reads one with `SettingsService.get(key)`.
+- **Forgot / reset password.** `POST /api/auth/password/forgot` always answers 204; a known email gets a one-hour, single-use link (only the token's SHA-256 is stored). `POST /api/auth/password/reset` sets the password, clears lockout and signs the user out everywhere. Mail goes through `MAILER` (`common/mail/mailer.ts`). Set `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_SECURE` (`true` for 465), `SMTP_USER`/`SMTP_PASS` and `MAIL_FROM` in the environment and `SmtpMailer` (nodemailer) sends the mail; a half-configured SMTP stops the boot. Without `SMTP_HOST` the `LogMailer` only logs (the body only outside production, since it holds the link). A delivery error never changes the 204, so it cannot reveal which emails exist.
+- **Audit log** (`modules/audit`, `GET /api/audit`, `/api/audit/export`, `/api/audit/:id`; `audit.view` / `audit.export`). Every row says who (a snapshot of the email and name at the time), what (`action`, `entity`, `entityId`, a readable `entityLabel`), what changed (`before` / `after` hold only the changed fields, secrets are `[redacted]`), where from (`ip`, `userAgent`) and in which request (`requestId`, the same id as `X-Request-Id`). Users, settings, files, auth events, exports and every write through `createCrudController` (create, update, delete, bulk, import) are logged automatically; new code calls `AuditService.log()` and the request context fills in the rest. List contract: search over action/entity/label/actor/ip/request id, filters `action, entity, entityId, actorId, ip, requestId, at` (range: `{"at":{"gte":"...","lte":"..."}}`), sort, paging; export as xlsx/pdf (and the export is logged too). The log is append-only in the database (a trigger refuses UPDATE/DELETE/TRUNCATE); a daily job archives rows older than `AUDIT_RETENTION_DAYS` (365) to gzipped JSON-lines files in `AUDIT_ARCHIVE_DIR` before deleting them.
+- **Request id.** Every response has `X-Request-Id` (a sane incoming one is kept); error bodies carry `requestId`; the access log is one JSON line per request in production.
+- **Files.** `POST /api/files/<category>?name=` with the file as the raw body. The type is checked against the category and against the file's real bytes; a daily job removes orphans.
+- **Generic UI kit** (`ClientApp/src`): `table/` (`useTableState` + `DataTable`), `charts/`, `ui/` (toast, loader, modal), `components/` (`SiteFooter`, `QrCode`). It is an installable PWA (`vite-plugin-pwa`).
+
 ## Adding a feature
 
-`npx nest g resource modules/<name> --no-spec`, then follow `modules/users` as the pattern:
-Zod schema in `<name>.dto.ts` → `@Body({ schema })`, a `*.policy.ts` with `@Policy()`, and `@Can(Policy, 'ability')` on each route.
-A route with no `@Can` / `@Public` is rejected — that is intentional.
+1. Table in `server/src/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. There is no `push`.
+2. Repository (`BaseRepository`), service (`BaseService`), a `*.policy.ts` with `@Policy()`, permission keys in `permissions.ts`.
+3. Controller: `@Controller('items') class ItemsController extends createCrudController({ route: 'items', policy, createSchema, updateSchema, responseSchema, list, import? })`. Repeat the route in `@Controller()`. A route with no `@Can` / `@Public` is rejected on purpose. See `server/test/crud.e2e-spec.ts` for a complete example.
+4. `cd ClientApp && npx orval` (needs the server up; `OPENAPI_URL` can point at a saved `/api/docs-json` file).
+5. Screen (when you build one): `useTableState` + generated list hook + `DataTable`; `exporter.download` and `ImportButtons` in the toolbar; add the route to `PAGE_TITLES` and `ROUTE_PERMISSIONS`; strings in both `src/locales/*.json`. No screens exist yet.
 
-Schema changes: edit `src/db/schema.ts` → `npm run db:generate` → review the SQL → `npm run db:migrate`. There is no `push`.
+## Tests
+
+- Server: `npm test` (unit) and `npm run test:e2e` (real Postgres through PGlite).
+- Client: `npx vitest run`.
+- On Windows run them from PowerShell: from Git Bash Vitest fails to start. Run the two suites one after the other.
 
 ## Not done / know before shipping
 
-- No test has run against a real Postgres (none on the machine that built this). Run `authenticationStoreContract()` from `@nestjs/authentication/testing` against `DrizzleRefreshTokenStore` first.
-- No registration endpoint, password reset, email, file storage, i18n on the server, or audit-log writer (`audit_log` table exists, nothing writes to it).
-- `@nestjs/authentication`, `authorization` and `drizzle` are 0.x packages — pin versions before production.
+See [TODO.md](TODO.md) for the full list. The big ones: app identity (name, appId, logos), a settings module, sessions without device info, no password reset or email, Docker files never built, `npm audit` never reviewed, and the dependencies are very new (Nest 12, Vite 8, Drizzle RC), so pin them.

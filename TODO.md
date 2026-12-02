@@ -1,238 +1,157 @@
-# What is left (as of 2026-12-02)
+# Blueprint: state and everything left (2026-12-02)
 
-Everything below is **not done** or **not verified**. The rest of the blueprint (server + ClientApp) builds and its tests pass:
-server `tsc` clean, 6 unit + 39 e2e (real Postgres via PGlite); client `tsc` clean, 19 tests, `npm run build` OK.
+Server: `tsc` clean, lint clean, 9 unit + 66 e2e tests (real Postgres through PGlite). Client: `tsc` clean, 20 tests, `npm run build` OK.
+Run the tests from **PowerShell** (from Git Bash Vitest fails to start), and the two suites one after the other.
 
-Legend: **[must]** do before building a real project on top · **[should]** soon · **[later]** when the need appears.
+Legend: **[must]** before building a real project on top · **[should]** soon · **[later]** when the need appears.
+Standing decisions: **no UI work for now** (screens are listed below, not built) · **no Redis** (one instance, in-memory cache and rate limits).
 
 ---
 
-## 0. Architecture rule: every data operation runs on the backend
+## 1. What exists
 
-Pagination, sorting, search, filtering, **export** and every other operation on a data set are done by the server. The client only sends the request (the table state) and shows the result. It never sorts, filters, searches, pages or builds a report from rows it happens to hold, because it only ever has one page.
+**Rule kept everywhere:** paging, search, sort, filters, export and import run on the server; the client sends the table state and shows the result.
 
-Status against that rule:
-
-| Operation | Server-side today? | What is left |
+| Area | Where | Notes |
 |---|---|---|
-| Pagination, sorting, search, filtering | **Yes**: `paginate()` in `server/src/common/crud/paginate.ts`; `DataTable` and `useTableState` do no client-side work | Nothing for the contract. Add filter widgets in the UI (3.3). Add the same contract to every new list endpoint, always through `paginate()` / `createCrudController` |
-| **Export (Excel / PDF)** | **No.** `ClientApp/src/export/*` builds the file in the browser from rows passed in. That is a client-side operation and violates the rule | **Move it to the server** (see 0.1) |
-| Import | Half. The server validates and inserts (`POST /bulk`), but the template is parsed in the browser (`ClientApp/src/import/parse.ts`) | Decide whether to move parsing to the server too (see 0.2) |
-| Bulk actions on selected rows | Not built | Send the selected ids (or the current query) to a server endpoint. The client must not loop over rows |
+| Envelope + errors | `common/api-response.ts`, `all-exceptions.filter.ts` | `{success,data}` / `{success:false,error:{code,message,details},requestId}` |
+| Request id + access log | `setup.ts`, `common/request-context.ts` | `X-Request-Id` in/out, JSON log line per request in production, request context (AsyncLocalStorage) |
+| Roles, permissions, privileges | `common/permissions.ts`, `modules/users` | role defaults + per-user grant/deny; one `support` account from `SUPPORT_EMAIL` |
+| Auth | `modules/auth` | JWT + rotating refresh tokens in Postgres, lockout, sessions list (device + IP) and end-session, change password, **forgot/reset password** |
+| Mail | `common/mail/mailer.ts` | SMTP from env (`SMTP_*`, `MAIL_FROM`); without `SMTP_HOST` it only logs (body hidden in production) |
+| List contract | `common/crud/paginate.ts` | `page,pageSize,search,sort,filters` on whitelisted columns; invalid dates ignored |
+| Generic CRUD | `common/crud/crud.controller.ts` | list/get/create/update/delete, `/bulk`, optional `import` (template + upload), optional `export` (xlsx/pdf); every write audited |
+| Export | `common/crud/export*.ts` | Excel streamed (`exceljs`), PDF by headless Chrome (`playwright-core`); caps 100k / 5k rows |
+| Import | `common/crud/import.ts` | server-made template with a hidden stamp, validated with the create schema, all-or-nothing |
+| Files | `modules/files` | raw-body upload per category, real-content check (`file-type`), daily orphan sweep |
+| Settings | `modules/settings` | typed registry (`general.appName`, `general.footer`, `general.maintenanceMode`), public/managed, cached, audited |
+| **Audit log** | `modules/audit` | see section 3 |
+| Health | `modules/health` | database + `STORAGE_ROOT` writable |
+| Client kit (no screens) | `ClientApp/src` | fetcher + generated client, permissions hooks/guard, `DataTable` + `useTableState`, `exporter.download`, `importer`, toast/loader/modal, charts, QR, i18n ar/en, theme, PWA |
 
-### 0.1 Server-side export (work to do) **[must]**
-Goal: `GET /api/<resource>/export?format=xlsx|pdf` + the **same** query params as the list (`search`, `sort`, `filters`) or `ids=…` for "export selected". Paging is ignored; the server applies the filters and writes every matching row.
-- Add to `createCrudController` an `export` route next to `list`, guarded by the policy (new ability `export`, plus a permission key such as `users.export`). Reuse `paginate`'s condition builder: split it into `buildQuery(table, q, config)` (where + order) and `paginate` (limit/offset), so list and export can never disagree on what "the current view" is.
-- Column definitions live on the server per resource (key, header per language, optional formatter), so a file always matches what the server allows. Language comes from `Accept-Language` or a `lang` param.
-- Excel on the server: `exceljs` with **streaming** (`stream.xlsx.WorkbookWriter`) so 100k rows don't sit in memory. The current client layout (`ClientApp/src/export/xlsx.ts`) is the spec to port: logos at both edges, title, subtitle, "printed by / printed at", styled header repeated on every printed page, freeze pane, filter, RTL view, footer with `&P / &N`.
-- PDF on the server: Arabic shaping is the risk. Options: (a) render an HTML report and print it with headless Chromium (`playwright`/`puppeteer`), which handles Arabic and `@page` margin boxes for "page x of N" correctly; (b) `pdfmake`/`pdf-lib` with an Arabic shaper. Prefer (a); pick one after checking real Arabic output (see 1.2). Keep a row cap for PDF (e.g. 5,000) and say so in the response.
-- Footer text is the project's footer; the server needs the same wording as the client (`footer.line` + copyright). Put it in a server-side i18n/settings source so it is not duplicated by hand.
-- "Printed by" = the authenticated user's name; "printed at" = server time, formatted for the language. Both are then trustworthy, which the browser version could not claim.
-- Big exports: if it can take more than a few seconds, make it a job (`@nestjs/bullmq` or an in-process queue): `POST /exports` → id, `GET /exports/:id` status, download link, file kept in the `exports` storage category with an expiry. Otherwise stream directly.
-- Audit every export (`audit.log`, who, resource, filters, row count): exports are how data leaves.
-- Client: replace the body of `exporter.run()` with a download of that URL (`fetch` with the bearer token → blob → `saveBlob`), keep the same call shape (`exporter.run('pdf', { resource, query })`) so screens don't change. Delete `xlsx.ts`/`pdf.ts` and the fonts from `ClientApp/public/fonts` once the server version is verified, and drop `exceljs`, `jspdf`, `jspdf-autotable` from the client (they are the heaviest dependencies).
-- Tests: e2e that the export honours `search/sort/filters/ids`, respects authorization (403 without the permission), has the right headers (`Content-Disposition`, content type), and that row count equals the list's `total`.
-- What can stay client-side: **QR codes** (a tiny, data-free operation) and **import template download** if you keep templates static; but the template itself is better generated by the server too, from the same field definitions, so the stamp can never drift from what the server accepts.
+---
 
-### 0.2 Import parsing on the server (decide) **[should]**
-Today the browser parses the filled Excel and sends JSON rows to `/bulk`. To follow the rule fully: `POST /api/<resource>/import` with the file as the body; the server reads the hidden `__import` stamp, validates every row with the same Zod create schema, returns either the issue list (`row`, `field`, `message`) or creates all rows in one transaction. Benefits: one source of truth for fields and validation (no duplicated schema in `ClientApp`, see 5.1), no parsing library in the browser. The client keeps only the file picker, the confirm modal and the issue report download. Then `ClientApp/src/import/{parse,template}.ts` are removed and `GET /api/<resource>/import/template` serves the template.
+## 2. Decisions only you can make
 
-### 0.3 Rules to keep when adding features
-- A list endpoint without `paginate()` (or with its own paging) is a bug.
-- The client must not receive "all rows to filter locally". If a dropdown needs options, give it its own paged/searchable endpoint.
+| Topic | Today | Needed from you |
+|---|---|---|
+| App identity | placeholder `app.name`, PWA name `App`, appId `com.example.app`, setting `general.appName` | real name, appId, footer wording (`general.footer`), logo files, accent colour |
+| What `support` owns in settings | only the three generic keys | the list of settings (each becomes one line in `settings.registry.ts`) |
+| Role matrix | see below | confirm it; add permission keys per real module |
+| Self-registration | not built | open sign-up? email verification required? |
+| Mail provider | SMTP via env, never tried against a real provider | which provider, From address |
+| Audit retention | 365 days, then archived to gzip files and deleted (`AUDIT_RETENTION_DAYS`) | your legal/retention rule if different; where archives are kept long-term |
+| Storage | local disk | stay local (one server) or S3 |
+| `change password` signs out everywhere, including the current device | as is | keep, or keep the current session |
+| `react-router` 6 security advisories (high) | not fixed | allow the 7.x upgrade (check `@ionic/react-router` compatibility first) |
+
+Role matrix (`permissions.ts`):
+- `superadmin`: everything.
+- `support`: admin's + `users.disable`, `users.roles`, `privileges.manage`, `settings.manage`, `audit.view`, `audit.export`, `page.settings`, `page.reports`, `page.audit`. Exactly one account; cannot be assigned through the API.
+- `admin`: `users.list/create/update/export`, `files.viewAny`, `page.dashboard`, `page.users`.
+- `user`: `page.dashboard` (own record via policy).
+- Rules: nobody manages a user of equal/higher rank (superadmin excepted); no self role/privilege changes; you can only grant what you hold.
+
+---
+
+## 3. Audit log (decided and built 2026-12-02)
+
+Built:
+- Every row: actor id + **snapshot** of email and name at that moment, `action`, `entity`, `entityId`, readable `entityLabel`, `before`/`after` with **only the changed fields** (secret-looking fields are `[redacted]`), `payload` for extra facts, `ip`, `userAgent`, `requestId` (= `X-Request-Id`), `at`.
+- Filled from the request context, so callers only say what happened.
+- Logged automatically: every `createCrudController` write (create/update/delete/bulk/import/export), users (create/update/disable/enable/privileges/export), settings, files (upload/delete), auth (login, failed login with the email tried, logout, session ended, password changed/reset requested/reset), audit export.
+- **Append-only in the database**: a trigger refuses UPDATE, DELETE and TRUNCATE from any client (migration `audit_append_only`).
+- **Retention**: daily job archives rows older than `AUDIT_RETENTION_DAYS` (default 365, 0 = forever, minimum 30) to `AUDIT_ARCHIVE_DIR/audit-before-<date>-<ts>.jsonl.gz` (full detail, one JSON per line), then deletes them in the only transaction the trigger allows.
+- API: `GET /api/audit` (search over action, entity, label, actor, IP, request id; filters `action, entity, entityId, actorId, ip, requestId, at` with date ranges; sort; paging), `GET /api/audit/export` (xlsx/pdf of the view, itself logged), `GET /api/audit/:id`. Permissions `audit.view`, `audit.export`, `page.audit`.
+
+Left:
+- **[should] Audit screen** (when UI work starts): table with search, filters (action, entity, user, date range), detail drawer showing the before/after diff and every row of the same request, export button, and a "history" link on any record that opens the log filtered by `entity` + `entityId`.
+- **[should]** Writes are best effort (logged loudly on failure, not in the same transaction as the action). Move to `@nestjs/outbox` if an action must never happen without its row.
+- **[later]** Tamper evidence beyond the trigger (a database owner can still drop the trigger): hash-chain the rows or ship them to write-once storage if you need proof for auditors.
+- **[later]** Archive files are not read back by the API; restoring one means loading the JSON lines into a table.
+- **[should]** Put `AUDIT_ARCHIVE_DIR` on a persistent, backed-up volume (it is not in `docker-compose.yml`).
+
+---
+
+## 4. Server: remaining work
+
+### Must
+- **Docker never built here** (Docker is not installed on this machine). Build it: `docker compose up --build`, run the `migrate` profile, `npm run admin:create`, read the support password from the logs. `docker-compose.yml` has **no volume for `STORAGE_ROOT` or `AUDIT_ARCHIVE_DIR`**: files and archives would be lost on every redeploy. Add both.
+- **PDF export needs Chrome** on the server (`PDF_BROWSER_PATH`, or the `chrome` channel installed). The Docker image does not have it yet: add Chromium to the image or drop PDF.
+- **Production checklist**: strong `JWT_SECRET`; `CORS_ORIGINS`; `trustProxy` in `main.ts` is `loopback` only (set it to your proxy or IPs and rate limits are wrong); HTTPS/HSTS at the proxy; backups of Postgres and of the two directories above; decide whether Swagger (`/api/docs`) is public (it is today); `SMTP_*` set.
+- **Pin dependencies** and review: Nest 12, Vitest 5, Vite 8, Drizzle RC are very new. `npm audit`: server 2 moderate (`uuid` inside `exceljs`, not exploitable as used), client 1 high (`react-router` 6) + 4 moderate.
+
+### Should
+- **Email verification** flow (`users.emailVerified` exists, nothing sets it) and **self-registration** if you want sign-up.
+- **"Current session" flag** in the sessions list: put the refresh family id in the access token claims at sign-in.
+- **Access tokens live up to 15 min after a session is ended** (stateless JWT): shorten the TTL or add a revocation check on sensitive routes.
+- **Big exports as jobs**: today every export streams in the request; above a few seconds make it a job (`POST /exports` → id → status → download link, file kept with an expiry).
+- **Logos in exported files** (title, printed-by and footer exist; no logo images in xlsx/pdf yet).
+- **Bulk actions on selected rows**: an endpoint pattern taking `ids` or the current query (export already does this); nothing for delete/disable/assign yet.
+- **Observability**: `NestJS Observe` (see `server/AGENTS.md`) or another APM is not set up; logs are JSON lines on stdout.
+- **Settings for support**: add the keys you decide in section 2.
+
+### Later
+- 2FA (TOTP) for staff accounts.
+- S3 storage: replace `absolute()/save()/open()/removeWithData()` in `FilesService` with `@nestjs/storage`; the `files` table stays.
+- Files: per-user quota, image thumbnails, signed/expiring download URLs, antivirus hook, multipart uploads (only raw body today).
+- List contract: OR groups, relation and jsonb filters (e.g. users by role), cursor pagination, `pg_trgm` indexes when `ILIKE` search gets slow.
+- `BaseRepository`: soft delete; import upsert / update-by-key (create-only today).
+- More than one instance: per-process cache (≤30 s stale users/settings) and rate limits multiply; accepted by the no-Redis decision.
+
+---
+
+## 5. Client: remaining work (no UI until asked)
+
+### Screens the API is ready for
+- Login (exists, placeholder look) + **forgot password** and **reset password** pages (`/auth/password/forgot`, `/auth/password/reset?token=`; the emailed link points to `APP_URL/reset-password?token=...`).
+- App shell: layout, menu built from `ROUTE_PERMISSIONS`, language and theme switchers (logic exists: `setLanguage`, `useTheme`).
+- Users: list (`DataTable` + filters + export), create/edit, disable/enable, roles, privileges editor (grant/deny), "history" (audit filtered by the user).
+- My sessions: list with device/IP and end-session.
+- Settings (for `settings.manage`), using `GET/PUT /api/settings`.
+- Audit log (section 3).
+- Maintenance banner from `general.maintenanceMode` (public settings).
+
+### Building blocks still missing
+- Form kit: inputs + Zod validation + mapping server `error.details` to fields.
+- Filter widgets for `DataTable`: select, multi-select, date range (the `filters` contract is ready).
+- 403/offline handling: route an API 403 on a page load to `ForbiddenPage`; offline banner from `navigator.onLine`; 500 page for failed loaders.
+- Shared date/number formatting helpers (`Intl`), used only by export today.
+- Upload helper with progress and abort.
+- Share Zod schemas with the server (a `shared/` folder) so forms validate exactly like the API.
+
+### Native / PWA (later)
+- Capacitor: `npx cap add android|ios` never run; native file save needs `@capacitor/filesystem` + `@capacitor/share`; move tokens from `localStorage` to secure storage.
+- Replace the placeholder `public/icon.svg` and regenerate icons; decide on `vite-plugin-legacy`.
+
+### Never looked at in a browser
+Excel files opened in Excel, the import template in Excel, SweetAlert modal look, charts, PWA offline/update flow, the 500 page, splash in dark mode, mobile widths, Arabic wording by a native reader.
+
+---
+
+## 6. Tests and CI
+- CI (`.github/workflows/ci.yml`) has **never run on GitHub**. It runs server tsc, lint, unit, e2e, `npm audit` (non-blocking) and client tests, build, `npm audit`.
+- Missing: Playwright e2e flows (scaffold only), a Docker build job, an Orval drift check (regenerate the client from a booted server and fail on diff), coverage report.
+- Known flake: the client run sometimes prints "Unhandled errors"; tests still pass; cause not found.
+- Login is rate limited (10/min/IP) across the whole e2e file: new tests issue tokens with `TokenService` instead of calling the login route.
+
+---
+
+## 7. Rules to keep when adding features
+- A list endpoint without `paginate()` (or with its own paging) is a bug. Never send "all rows to filter locally"; dropdowns get their own paged endpoint.
 - Whitelist columns per endpoint (`searchable`, `sortable`, `filterable`); never pass client strings to SQL.
-- Charts get pre-aggregated data from the server (`GROUP BY` endpoints), not raw rows to aggregate in the browser.
+- Charts get pre-aggregated data from `GROUP BY` endpoints.
+- Every write logs to the audit (automatic through `createCrudController`; otherwise `AuditService.log` with `before`/`after` from `changes()`).
+- Migrations are **incremental** from now on: `npx drizzle-kit generate --name <change>`, review the SQL; never regenerate from scratch.
+- Regenerate the client after controller changes: boot the app, save `/api/docs-json`, `OPENAPI_URL=<file> npx orval`.
 
 ---
 
-## 1. Must do first
-
-### 1.1 Regenerate the API client **[must]**
-`ClientApp/src/api/generated.ts` is stale. The server changed after it was generated:
-- every response is now wrapped in the envelope (the fetcher unwraps it, but the generated *types* describe the old shapes);
-- `GET /users` now returns a page (`{items,total,page,pageSize,pageCount}`) and takes `page,pageSize,search,sort,filters`;
-- `/users/me` now includes `permissions`;
-- new endpoints: `GET/PUT /users/:id/privileges`, `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `/files/*`.
-
-How: start the server (`cd server && npm run start:dev`, needs Postgres + `.env`), then `cd ClientApp && npx orval`.
-Check afterwards: `npx tsc --noEmit`, and that `Home.tsx` (uses `useUsersControllerMe`) still compiles.
-Open question: Swagger documents the *inner* data, not the envelope. Orval types are therefore the inner shape, which is what the fetcher returns. Keep it that way; do not document the envelope in Swagger.
-
-### 1.2 Look at the real output with your own eyes **[must]**
-Nothing visual was ever opened in a browser. Test files only prove structure.
-- **PDF with Arabic** (client version today; will move to the server, see 0.1: verify the *server* output the same way): shaping goes through jsPDF `processArabic` and fonts are Amiri (`public/fonts/`). Check: letters connect, direction is right, column order is mirrored in RTL, digits in the footer are not reordered, logo/header/footer positions, page "x / N", 100+ rows paginate with the header repeated. If shaping is wrong, the fallback plan is rendering the report as HTML and using the browser's print-to-PDF, or generating PDFs on the server.
-- **Excel** (`export/xlsx.ts`): open the file; check RTL sheet, logos at the right edges, footer shows `page / total`, print preview, frozen header, filter.
-- **Import template** (`import/template.ts`): open it in Excel; dropdowns, hidden `__import` sheet really hidden, validations, header notes.
-- **SweetAlert2 look**: toast, loader, modal in light + dark, RTL + LTR, mobile width; z-index above Ionic modals; safe-area padding.
-- **Splash** (`index.html` + `src/boot.ts`): appears before JS, fades out, no flash in dark mode.
-- **Tailwind + Ionic coexistence**: preflight is deliberately off. Check nothing looks unstyled and `bg-surface/text-fg` follow the theme toggle.
-- **Charts** (`src/charts`): five types, dark mode recolouring, RTL (axis on the right, first category at right).
-- **Error pages** (`pages/ErrorPages.tsx`): 404 route, ErrorBoundary (throw in a component to test), 403/offline are not wired to any trigger yet (see 3.4).
-Tool suggestion: Playwright MCP is installed machine-wide; `ClientApp/e2e/` has a scaffold.
-
-### 1.3 Test what was only compiled **[must]**
-- `createCrudController` + `POST /bulk` (`server/src/common/crud/crud.controller.ts`): compiles, never run. Write an e2e with a tiny test-only table/module (create the table in the PGlite setup) covering: list paging/search through the controller, record-level `view/update/delete` authorisation, `/bulk` all-or-nothing (one bad row rejects the lot; `error.details` lists `{row,field,message}`), 1000-row cap.
-- `ImportButtons` / `importer.run` end to end against a real `/bulk` (client flow is only unit-tested up to parsing).
-- Toast/loader/modal interplay (loader open → toast queued → drains; modal opened over loader). Only the loader's refcount/delay is unit-tested.
-- Offline/PWA: install the built app, go offline, reload; confirm update flow (autoUpdate + hourly check) and that `/api` is never served from the service worker cache.
-
-### 1.4 Git **[must]**
-At the time of writing there is **no remote**. See "Git state" at the bottom.
-
----
-
-## 2. Decisions the code is waiting on
-
-| Topic | Current behaviour | Decide |
-|---|---|---|
-| App identity | `app.name` = placeholder in `src/locales/*.json`; PWA manifest name `App`; `capacitor.config.ts` appId `com.example.app`; footer text `footer.line` generic | Real name, appId, footer wording (CSCN style has a "built by / powered by + logo" line: supply wording and logo files) |
-| Logos | `export/branding.ts` → `/pwa-192x192.png` (generated from `public/icon.svg`) | Real logo PNGs (1 or 2: start edge / end edge), accent colour |
-| Roles' default permissions | `server/src/common/permissions.ts` (`ROLE_PERMISSIONS`) | Confirm the matrix below, add real permission keys per module |
-| "Support is responsible for certain settings" | Only the permission `settings.manage` + `page.settings` exist; **there is no settings module** | What settings? (see 4.1) |
-| Where `page.*` is enforced | `/users/me` returns `permissions`; nothing in the client reads them yet | Build `useCan(permission)` + route guard (see 3.1) |
-| Storage | Local disk, one instance | Local vs S3 (see 4.4) |
-| Cache | In-process memory | Redis before running >1 instance (see 4.5) |
-
-Current role matrix (`permissions.ts`):
-- `superadmin`: everything (`*`).
-- `support`: admin's + `users.disable`, `users.roles`, `privileges.manage`, `settings.manage`, `page.settings`, `page.reports`. Exactly one account, created from `SUPPORT_EMAIL`; cannot be assigned through the API.
-- `admin`: `users.list/create/update`, `files.viewAny`, `page.dashboard`, `page.users`. No disable, no role changes.
-- `user`: `page.dashboard` only (own record via policy).
-Rules: nobody manages a user of equal/higher rank (superadmin excepted); no self privilege/role changes; you can only grant what you hold; roles above your own can't be assigned; superadmin only by a superadmin.
-
----
-
-## 3. Client work still missing
-
-### 3.1 Permissions in the UI **[should]**
-- `usePermissions()` / `useCan('page.users')` reading `permissions` from `useUsersControllerMe` (after 1.1).
-- `RequirePermission` wrapper (like `auth/RequireAuth.tsx`) that renders `ForbiddenPage` (already written, `pages/ErrorPages.tsx`).
-- Menu/route config: one map `route → permission`, shared by the guard and the menu, and by `pageTitle.ts` (`PAGE_TITLES`) so adding a page is one line in each.
-- The user-management screens (list with `DataTable`, create/edit, privileges editor with grant/deny lists, session list/revoke) — **you asked for no screens for now**, so none exist. All the building blocks do.
-
-### 3.2 Wire the generic pieces into a first real screen **[should]**
-Nothing uses `DataTable`, `exporter`, `ImportButtons`, `Chart`, `QrCode`, `Skeleton`, `modal` yet except tests. A first consumer (e.g. users list) should prove: `useTableState().params` → generated list hook → `DataTable`; toolbar with `exporter.run` and `ImportButtons`; filters UI (only `setFilter` exists, no filter components); row actions.
-Import definitions need a home, e.g. `src/features/<feature>/import.ts` exporting an `ImportDef` whose `schema` is the **same** Zod schema as the server's create schema (today they are two copies: consider a shared package/folder, see 5.1).
-
-### 3.3 Table gaps **[should]**
-- No filter widgets (select, date range, multi-select) — contract is ready (`filters` JSON: value / list / `{gt,gte,lt,lte}`).
-- Export (selected rows, all pages, current filter) is a **server endpoint**, see 0.1. Never fetch pages in a loop on the client to build a file.
-- Selection is by row key, kept across pages, cleared on search/filter change; sorting/page-size changes keep it.
-- `#` column and checkbox column are fixed by design.
-- Column visibility/reordering, row virtualisation, sticky header: not built.
-
-### 3.4 Error pages and states **[should]**
-- 403 page exists but nothing navigates to it; decide: on API 403 for a *page* load → route to `ForbiddenPage`, otherwise toast.
-- Offline page exists as `ErrorView kind="offline"` but there is no connectivity detection (`navigator.onLine` + `online/offline` events → banner or page).
-- 500 shows only from `ErrorBoundary` (render errors), not from failed route loaders.
-
-### 3.5 i18n / theme **[should]**
-- Language switcher and theme toggle components don't exist (logic only: `setLanguage`, `setThemeMode`, `useTheme`). The old toggle button in `Home.tsx` only flips ar/en.
-- Only `ar` and `en` strings; every new UI string must be added to both `src/locales/*.json`. Check Arabic wording with a native reader (all Arabic was written by the assistant).
-- `Intl` date/number formatting is only used in export; no shared formatting helpers for screens.
-- Ionic's own components inherit direction from `<html dir>`; verify RTL on `IonInput/IonButton` layouts.
-
-### 3.6 PWA / native **[later]**
-- Icons are generated from a placeholder `public/icon.svg` (`npm run pwa:icons`). Replace the SVG and regenerate; remove unused `public/favicon.png` reference if not needed.
-- `vite-plugin-legacy` + PWA: the legacy bundles are excluded from precache (`globIgnores`), so very old browsers aren't offline-capable. Fine unless you target them; otherwise drop `legacy()`.
-- Capacitor: `npx cap add android|ios` not run (folders git-ignored); file downloads (`export/meta.ts saveBlob`) need `@capacitor/filesystem` + `@capacitor/share` on native; `localStorage` token storage should become secure storage (`session.ts` has a `shortcut:` comment); service worker isn't used inside native webviews — consider disabling `registerSW` there.
-- Splash/boot tasks: `addBootTask()` exists but nothing registers beyond i18n + fonts; add "restore session" or "load permissions" tasks when needed.
-
-### 3.7 Minor client items
-- `Login.tsx` / `Home.tsx` are the original placeholder screens (inline styles via Ionic). They don't use Tailwind tokens or `SiteFooter`.
-- Bundle size: `exceljs`, `jspdf`, `chart.js` are lazily imported (good); check the build output chunk sizes once, and that PWA precache (≈1.6 MB) is acceptable.
-- Add `eslint` rules / prettier config check in CI (CI currently runs tsc, tests, build only).
-- Playwright e2e (`ClientApp/e2e`) is a scaffold with no real flows; CI doesn't run it.
-
----
-
-## 4. Server work still missing
-
-### 4.1 Settings module **[should]**
-`settings.manage` exists but guards nothing. Suggested: table `settings(key text pk, value jsonb, updated_by, updated_at)`, typed registry of keys (zod per key, default, `public` flag), `GET /settings` (public subset for everyone, full for `settings.manage`), `PUT /settings/:key`, audit on change, cached (cache-manager) and invalidated on write. Decide which settings the support role owns.
-
-### 4.2 Files **[should]**
-- No magic-byte sniffing: type comes from the client's `Content-Type`. A renamed `.exe` declared as `image/png` is accepted. Add a content sniff (`file-type` package) before saving.
-- No antivirus hook, no per-user quota, no image resizing/thumbnails, no signed/expiring URLs.
-- Uploads are raw-body (`POST /files/:category?name=`), **not multipart**. Browsers can `fetch(url,{method:'POST',body:file})`; HTML `<form>` uploads won't work. Add multipart only if needed.
-- Orphan files: if the DB insert fails after the bytes are written the file is removed; if the process dies between, an orphan stays. A periodic sweep (`@nestjs/schedule` is installed) comparing disk vs `files` would close this.
-- Deleting a user does not delete their files (users are disabled, never deleted).
-- A real client upload helper (progress, abort) doesn't exist.
-
-### 4.3 Auth / sessions **[should]**
-- Sessions list has no device/IP/user-agent, no "current session" flag (the access JWT carries no family id). Store UA/IP on refresh-token creation (schema change) and put the family id in the JWT claims to mark the current one.
-- Ending a session revokes its refresh family; its **access token still lives up to 15 min** (stateless JWT). Acceptable trade-off; shorten TTL or add a revocation check if needed.
-- No password reset by email, no email verification flow, no 2FA, no "forgot password". `@nestjs/mail` exists in the Nest ecosystem; nothing wired.
-- `change password` revokes all sessions including the current one (client must re-login) — decide if that is desired.
-- Throttler is in-memory (per instance) — use a Redis store with several instances.
-
-### 4.4 Storage backend **[later]**
-`FilesService` isolates disk access in `absolute()/save()/open()/removeWithData()`. To go to S3, replace those four with `@nestjs/storage` (or the AWS SDK), keep the `files` table unchanged.
-
-### 4.5 Cache **[later]**
-`CacheModule.register({isGlobal, ttl: 30_000})` is in-memory. For >1 instance use a Redis store (`cache-manager-redis-yet`/Keyv). Only `UsersRepository.findById` is cached (keyed `user:<id>`, evicted on `update()`); anything that changes a user **without** `UsersRepository.update` would be stale for ≤30 s (e.g. direct SQL, the `support:reset` / `admin:create` scripts — they also revoke sessions, but a cached user row lives ≤30 s).
-
-### 4.6 CRUD / list contract extras **[later]**
-- `paginate` supports string/number/boolean equality, `IN`, and `gt/gte/lt/lte` on whitelisted columns; no OR groups, no relation filters, no jsonb filters (e.g. users `roles`), no cursor pagination, no "count only" fast path for huge tables.
-- Search is `ILIKE %term%` on listed columns (no trigram index → slow on big tables; add `pg_trgm` GIN indexes when it matters).
-- Soft delete is not part of `BaseRepository`.
-- `/users` list does not use `createCrudController` (custom rules); it uses `paginate` directly.
-- Bulk import is create-only (no upsert / update-by-key).
-
-### 4.7 Ops **[should before deploy]**
-- Migrations: the `drizzle/` folder is **regenerated from scratch** each time during blueprint development (`rm -rf drizzle && npx drizzle-kit generate`). Once a database exists anywhere, stop doing that and use incremental `drizzle-kit generate` + review.
-- `Dockerfile`, `docker-compose.yml` were written but never built/run here. Try `docker compose up --build`, run migrations (`migrate` profile), `npm run admin:create`, check the support password in the logs.
-- Production checklist: strong `JWT_SECRET`, `CORS_ORIGINS`, `trustProxy` setting in `main.ts` is loopback only (set to your proxy), HTTPS/HSTS at the proxy, log shipping, backups, `STORAGE_ROOT` on a persistent volume, Swagger (`/api/docs`) exposure policy (currently on; restrict in production).
-- `NestJS Observe` / telemetry: `server/AGENTS.md` mentions it; not set up.
-- Health: `/api/health` checks DB only.
-- Rate limits: global 120/min per IP, login 10/min, refresh 30/min, password change 5/min.
-- `npm audit` was never run; dependencies are very new (Nest 12, Vitest 5, Vite 8, Drizzle RC) — pin and review before production.
-
----
-
-## 5. Cross-cutting
-
-### 5.1 Share validation schemas between server and client **[should]**
-Import definitions and forms need the same Zod schemas as the server. Options: a `shared/` folder imported by both (path alias), or generate schemas from OpenAPI. Today they would be duplicated.
-
-### 5.2 Documentation **[should]**
-- `README.md` is the original quick start; it does **not** yet describe: envelope, roles/permissions, privileges API, support account, files, list contract, bulk import, exports, generic UI kit, PWA. Add a short section for each (this file lists them).
-- Add a "how to add a feature" recipe: schema table → migration → `createCrudController` (+ policy, permission keys) → Orval → table screen with `useTableState` + `DataTable` + export + import def → titles → locale strings.
-
-### 5.3 CI **[later]**
-`.github/workflows/ci.yml` runs server tsc/test/e2e and client unit/build. Not run on GitHub yet. Add: lint, `npm audit`, Playwright e2e, Docker build, an Orval drift check (regenerate client against a booted server and fail on diff).
-
-### 5.4 Housekeeping
-- Temp logs were deleted (`*.tmp.*` is git-ignored anyway).
-- Two quirks of this Windows setup worth remembering: Vitest on the client needs `pool: 'threads'` and `fileParallelism: false` (worker start timeouts otherwise); run client and server test suites **one after the other**, not at the same time. Killing stray Node on Windows: use PowerShell `Stop-Process`, Git Bash `kill` doesn't.
-- Never call a synchronous child process (`execFileSync`) from an e2e test that talks to the in-process PGlite server: it freezes the event loop and hangs (the support-reset test uses async `execFile` for this reason).
-
----
-
-## 6. Where things live (quick map)
-
-Server (`server/src`)
-- `common/`: `api-response.ts` (envelope types, `@RawResponse`), `response.interceptor.ts`, `all-exceptions.filter.ts`, `permissions.ts` (roles, permissions, `can`), `crud/` (`base.repository.ts`, `base.service.ts`, `crud.controller.ts`, `paginate.ts`)
-- `modules/users` (policy, service rules, privileges), `modules/auth` (tokens, sessions, `support-seed.service.ts`, `drizzle-refresh-token.store.ts`), `modules/files`, `modules/audit`, `modules/health`
-- `db/schema.ts`, `drizzle/` (migrations), `scripts/` (`create-admin.mjs`, `support-reset.mjs`), `test/` (e2e + PGlite helper)
-
-Client (`ClientApp/src`)
-- `api/` (fetcher, generated client), `auth/`, `queryClient.ts` (global loader/toast/cache/persist rules, `meta` flags: `silentError`, `silentLoader`, `successMessage`, `persist`)
-- `ui/` (`toast`, `loader`, `modal`, `Skeleton`, `errors`, `swal.css`), `theme/` (`tailwind.css`, `theme.ts`), `i18n.ts` + `locales/`
-- `export/` (`index.ts` → `exporter`, `xlsx.ts`, `pdf.ts`, `branding.ts`, `meta.ts`), `import/` (`index.ts` → `importer`, `template.ts`, `parse.ts`, `ImportButtons.tsx`), `qr.ts` + `components/QrCode.tsx`, `charts/`, `table/` (`useTableState`, `DataTable`)
-- `components/` (`SiteFooter`, `footerText`), `pages/` (`Login`, `Home`, `ErrorPages`), `pageTitle.ts`, `boot.ts`, `pwa.ts`
+## 8. Where things live
+Server (`server/src`): `common/` (envelope, filter, interceptor, `permissions.ts`, `request-context.ts`, `audit-diff.ts`, `mail/`, `crud/`), `modules/` (`users`, `auth`, `files`, `settings`, `audit`, `health`), `config/env.ts`, `db/schema.ts`, `drizzle/` (migrations), `scripts/`, `test/` (e2e + PGlite helper + SMTP test).
+Client (`ClientApp/src`): `api/`, `auth/`, `queryClient.ts`, `ui/`, `theme/`, `i18n.ts` + `locales/`, `export/`, `import/`, `charts/`, `table/`, `components/`, `pages/` (`Login`, `Home`, `ErrorPages`).
 
 Commands
-- Server: `npm run start:dev`, `npm test`, `npm run test:e2e`, `npm run db:generate`, `npm run db:migrate`, `ADMIN_PASSWORD=… npm run admin:create -- you@x.com "Name"`, `npm run support:reset`
-- Client: `npm run dev`, `npx vitest run`, `npm run build`, `npm run pwa:icons`, `npx orval`
-
----
-
-## Git state
-
-All work is in a local repo on branch `master` (the default branch name used by this tooling is `main`). If no remote is configured, add one and push:
-
-```
-git remote add origin <url>
-git push -u origin master
-```
+- Server: `npm run start:dev`, `npm test`, `npm run test:e2e`, `npm run lint`, `npx drizzle-kit generate --name <x>`, `npm run db:migrate`, `ADMIN_PASSWORD=… npm run admin:create -- you@x.com "Name"`, `npm run support:reset`.
+- Client: `npm run dev`, `npx vitest run`, `npm run build`, `npx orval`.
+- Git: remote `origin` is set (GitHub); nothing from 2026-12-02 is committed yet.
