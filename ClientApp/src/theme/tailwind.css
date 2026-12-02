@@ -1,0 +1,41 @@
+/* Tailwind v4 without preflight: its reset would restyle Ionic's light-DOM elements. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* `.dark` on <html> (set by theme.ts) drives every `dark:` utility. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+}
+
+/* Semantic colors: components say `bg-surface text-fg`, never light/dark pairs. */
+@theme inline {
+  --color-surface: var(--app-surface);
+  --color-surface-2: var(--app-surface-2);
+  --color-fg: var(--app-fg);
+  --color-fg-muted: var(--app-fg-muted);
+  --color-line: var(--app-line);
+}
+
+:root {
+  --app-surface: #ffffff;
+  --app-surface-2: #f4f5fb;
+  --app-fg: #0f172a;
+  --app-fg-muted: #64748b;
+  --app-line: #e2e8f0;
+}
+
+.dark {
+  --app-surface: #111827;
+  --app-surface-2: #0b0f19;
+  --app-fg: #f1f5f9;
+  --app-fg-muted: #94a3b8;
+  --app-line: #263146;
+}

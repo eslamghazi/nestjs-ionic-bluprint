@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ionic App</title>
+    
+    <base href="/" />
+    
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="viewport"
+      content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="msapplication-tap-highlight" content="no" />
+    
+    
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <meta name="theme-color" content="#ffffff" />
+    
+    <!-- add to homescreen for ios -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Ionic App" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <script>
+      // Pre-paint: apply theme and language before React loads, so there is no flash or flip.
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          var r = document.documentElement;
+          if (dark) { r.classList.add('dark', 'ion-palette-dark'); r.style.colorScheme = 'dark'; }
+          var l = localStorage.getItem('lang') || 'ar';
+          r.lang = l; r.dir = l === 'ar' ? 'rtl' : 'ltr';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      #boot { position: fixed; inset: 0; z-index: 40000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #fff; color: #64748b; font: 14px system-ui, sans-serif; transition: opacity .3s; }
+      .dark #boot { background: #111827; color: #94a3b8; }
+      #boot.boot--done { opacity: 0; pointer-events: none; }
+      #boot i { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #e2e8f0; border-top-color: #6366f1; animation: boot-spin .8s linear infinite; }
+      .dark #boot i { border-color: #263146; border-top-color: #6366f1; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-live="polite"><i></i><span id="boot-text"></span></div>
+    <script>
+      // Pre-paint label in the saved language (the real strings load with the app).
+      document.getElementById('boot-text').textContent = document.documentElement.lang === 'en' ? 'Loading…' : 'جارٍ التحميل…';
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

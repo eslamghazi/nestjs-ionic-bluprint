@@ -1,0 +1,150 @@
+/* SweetAlert2 skin: toast + loader. Colors come from theme tokens, so dark mode is automatic. */
+
+/* Above Ionic overlays (modals ~20000). */
+.swal2-container {
+  z-index: 30000;
+  padding-block-start: env(safe-area-inset-top);
+  padding-inline: env(safe-area-inset-right) env(safe-area-inset-left);
+}
+
+.swal2-popup.app-toast {
+  position: relative;
+  overflow: hidden;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  padding-inline-start: 1.25rem;
+  border: 1px solid var(--app-line);
+  border-radius: 0.875rem;
+  background: var(--app-surface);
+  color: var(--app-fg);
+  box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.25);
+  font-family: inherit;
+  --toast-accent: #6366f1;
+}
+.app-toast--success { --toast-accent: #16a34a; }
+.app-toast--error { --toast-accent: #dc2626; }
+.app-toast--warning { --toast-accent: #d97706; }
+.app-toast--info { --toast-accent: #4f46e5; }
+
+/* Accent bar on the leading edge (flips in RTL). */
+.app-toast::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  background: var(--toast-accent);
+}
+
+.swal2-popup.app-toast .swal2-title {
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--app-fg);
+}
+
+.swal2-icon.app-toast__icon {
+  margin: 0;
+  inline-size: 2rem;
+  min-inline-size: 2rem;
+  block-size: 2rem;
+  border: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--toast-accent) 15%, transparent);
+  color: var(--toast-accent);
+}
+
+.swal2-popup.app-toast .swal2-timer-progress-bar {
+  background: var(--toast-accent);
+  opacity: 0.4;
+}
+
+/* Loader: blurred backdrop, ring spinner, no card chrome. */
+.app-loader-container.swal2-container {
+  background: color-mix(in srgb, var(--app-surface-2) 55%, transparent);
+  backdrop-filter: blur(4px);
+}
+.swal2-popup.app-loader-popup {
+  inline-size: auto;
+  padding: 1.5rem 2rem;
+  border: 1px solid var(--app-line);
+  border-radius: 1.25rem;
+  background: var(--app-surface);
+  color: var(--app-fg);
+  box-shadow: 0 20px 50px -12px rgb(0 0 0 / 0.35);
+}
+.app-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+.app-loader__ring {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 4px solid var(--app-line);
+  border-block-start-color: #6366f1;
+  border-radius: 9999px;
+  animation: app-spin 0.8s linear infinite;
+}
+.app-loader__label {
+  font-size: 0.875rem;
+  color: var(--app-fg-muted);
+}
+@keyframes app-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loader__ring { animation-duration: 2.4s; }
+  .swal2-popup.app-toast, .swal2-popup.app-loader-popup { animation: none !important; }
+}
+
+/* Modal: confirm / alert / warning. */
+.app-modal-container.swal2-container {
+  background: color-mix(in srgb, var(--app-surface-2) 60%, transparent);
+  backdrop-filter: blur(3px);
+}
+.swal2-popup.app-modal {
+  inline-size: min(28rem, calc(100vw - 2rem));
+  padding: 1.75rem 1.5rem 1.25rem;
+  border: 1px solid var(--app-line);
+  border-radius: 1.25rem;
+  background: var(--app-surface);
+  color: var(--app-fg);
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.4);
+  --modal-accent: #4f46e5;
+}
+.app-modal--success { --modal-accent: #16a34a; }
+.app-modal--warning { --modal-accent: #d97706; }
+.app-modal--danger { --modal-accent: #dc2626; }
+.swal2-icon.app-modal__icon {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  margin: 0 auto 1rem;
+  border: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--modal-accent) 14%, transparent);
+  color: var(--modal-accent);
+}
+.app-modal__title { padding: 0; font-size: 1.15rem; font-weight: 700; color: var(--app-fg); }
+.app-modal__text { margin: 0.5rem 0 0; font-size: 0.925rem; color: var(--app-fg-muted); }
+.app-modal__actions { gap: 0.625rem; margin-block-start: 1.5rem; inline-size: 100%; }
+.app-modal__actions .app-btn { flex: 1; }
+.app-btn {
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: filter 0.15s, background 0.15s;
+}
+.app-btn:focus-visible { outline: 2px solid var(--modal-accent, #4f46e5); outline-offset: 2px; }
+.app-btn--primary { background: var(--modal-accent, #4f46e5); color: #fff; }
+.app-btn--primary:hover { filter: brightness(1.08); }
+.app-btn--ghost { background: transparent; color: var(--app-fg); border-color: var(--app-line); }
+.app-btn--ghost:hover { background: var(--app-surface-2); }

@@ -1,0 +1,122 @@
+{
+  "app": {
+    "name": "App"
+  },
+  "common": {
+    "loading": "Loading…",
+    "close": "Close"
+  },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "error": "Wrong email or password",
+    "tooMany": "Too many attempts, try again shortly"
+  },
+  "home": {
+    "hello": "Hello, {{name}}",
+    "logout": "Sign out",
+    "language": "العربية"
+  },
+  "errors": {
+    "network": "Can't reach the server. Check your connection and try again",
+    "unauthorized": "Your session ended. Please sign in again",
+    "forbidden": "You don't have permission to do that",
+    "notFound": "We couldn't find what you asked for",
+    "conflict": "That already exists",
+    "validation": "Some of the information isn't valid",
+    "tooMany": "Too many attempts, try again shortly",
+    "server": "Something went wrong on our side. Try again later",
+    "unknown": "An unexpected error occurred"
+  },
+  "pwa": {
+    "offlineReady": "The app is ready to work offline"
+  },
+  "footer": {
+    "line": "Built by our team"
+  },
+  "modal": {
+    "ok": "OK",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteTitle": "Confirm deletion",
+    "deleteText": "This action cannot be undone."
+  },
+  "export": {
+    "printedAt": "Printed on",
+    "printedBy": "Printed by",
+    "page": "Page",
+    "of": "of",
+    "sheet": "Data",
+    "failed": "Could not create the file"
+  },
+  "boot": {
+    "loading": "Loading…"
+  },
+  "errorPage": {
+    "404": {
+      "title": "Page not found",
+      "text": "The link is wrong or the page has moved."
+    },
+    "403": {
+      "title": "Not allowed",
+      "text": "You do not have permission to open this page."
+    },
+    "500": {
+      "title": "Something went wrong",
+      "text": "Sorry about that. Try reloading; if it keeps happening, contact support."
+    },
+    "offline": {
+      "title": "You are offline",
+      "text": "Check your connection and try again."
+    },
+    "home": "Home",
+    "retry": "Try again",
+    "reload": "Reload"
+  },
+  "table": {
+    "search": "Search…",
+    "empty": "No results",
+    "pagination": "Pagination",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "perPage": "Per page",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{count}}",
+    "selectPage": "Select all rows on this page",
+    "selectRow": "Select row {{n}}",
+    "selected": "{{count}} selected",
+    "clear": "Clear"
+  },
+  "titles": {
+    "login": "Sign in",
+    "home": "Home",
+    "notFound": "Page not found"
+  },
+  "import": {
+    "template": "Download template",
+    "upload": "Import from Excel",
+    "wrongTitle": "Invalid file",
+    "wrong": {
+      "notTemplate": "This is not the \"{{name}}\" template. Download the template with the button and fill it in without changing the columns.",
+      "otherImport": "This file is a template for a different import, not \"{{name}}\".",
+      "oldVersion": "This template is out of date. Download the new version.",
+      "columns": "The file columns do not match the template. Download it again."
+    },
+    "unreadable": "Could not read the file",
+    "issuesTitle": "{{count}} problem(s) found in the file",
+    "issuesText": "No row is imported until the problems are fixed. You can download a report of them.",
+    "downloadReport": "Download report",
+    "reportTitle": "Import report: {{name}}",
+    "row": "Row",
+    "field": "Field",
+    "message": "Problem",
+    "empty": "The file has no data",
+    "confirmTitle": "Confirm import",
+    "confirmText": "{{count}} row(s) will be imported.",
+    "start": "Import",
+    "done": "{{count}} row(s) imported"
+  }
+}

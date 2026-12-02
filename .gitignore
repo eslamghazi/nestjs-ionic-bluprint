@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+.env
+.env.*
+!.env.example
+storage-data
+coverage
+*.log
+*.tmp.*
+.DS_Store
+# Capacitor native projects are generated: `npx cap add android|ios`
+ClientApp/android
+ClientApp/ios
