@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { ZodType } from 'zod';
-import { zipUncompressedSizes } from './zip-guard.js';
+import { checkZip } from './zip-guard.js';
 
 type Lang = 'ar' | 'en';
 type Text = Record<Lang, string>;
@@ -169,10 +169,10 @@ function coerce(f: ImportField, v: unknown): { value?: unknown; error?: string }
  * Rows are returned only when no row has a problem; `issues` lists every problem otherwise.
  */
 export async function parseImport(def: ImportDef, schema: ZodType, file: Buffer): Promise<{ rows: unknown[]; issues: ImportIssue[]; total: number }> {
-  // Checked on the ZIP directory first, so a small upload that inflates to gigabytes never reaches ExcelJS.
-  const sizes = zipUncompressedSizes(file);
-  if (!sizes) throw new WrongTemplateError('notTemplate');
-  if (sizes.reduce((a, b) => a + b, 0) > IMPORT_UNZIPPED_MAX_BYTES) throw new ImportTooLargeError();
+  // Every entry is inflated with a hard cap first, so a small upload that expands to gigabytes never reaches ExcelJS.
+  const zip = checkZip(file, IMPORT_UNZIPPED_MAX_BYTES);
+  if (zip === 'notZip') throw new WrongTemplateError('notTemplate');
+  if (zip === 'tooLarge') throw new ImportTooLargeError();
 
   const wb = new ExcelJS.Workbook();
   try {

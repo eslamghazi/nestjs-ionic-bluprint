@@ -7,6 +7,8 @@ import { Test } from '@nestjs/testing';
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import ExcelJS from 'exceljs';
+import { deflateRawSync } from 'node:zlib';
+import { IMPORT_FILE_MAX_BYTES } from '../src/common/crud/import.js';
 import request from 'supertest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -223,14 +225,40 @@ describe('createCrudController + /bulk', () => {
       expect(await total()).toBe(before + 2);
     });
 
-    it('refuses a zip bomb before inflating it, and a sheet that claims far more rows than allowed', async () => {
-      // A real template whose ZIP directory now claims one entry inflates to ~2 GB.
-      const bomb = await filled(['ok-row']);
-      const p = bomb.readUInt32LE(bomb.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])) + 16);
-      expect(bomb.readUInt32LE(p)).toBe(0x02014b50);
-      bomb.writeUInt32LE(0x7fffffff, p + 24);
+    it('refuses a zip bomb whatever sizes it claims, and a sheet that claims far more rows than allowed', async () => {
+      // A real bomb: 60 MB of zeros deflate to ~60 KB, and the directory lies that it inflates to 10 bytes.
+      const zeros = deflateRawSync(Buffer.alloc(60 * 1024 * 1024));
+      const name = Buffer.from('xl/worksheets/sheet1.xml');
+      const localHeader = Buffer.alloc(30);
+      localHeader.writeUInt32LE(0x04034b50, 0);
+      localHeader.writeUInt16LE(8, 8);
+      localHeader.writeUInt32LE(zeros.length, 18);
+      localHeader.writeUInt32LE(10, 22);
+      localHeader.writeUInt16LE(name.length, 26);
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(8, 10);
+      central.writeUInt32LE(zeros.length, 20);
+      central.writeUInt32LE(10, 24); // the lie
+      central.writeUInt16LE(name.length, 28);
+      central.writeUInt32LE(0, 42);
+      const dirStart = 30 + name.length + zeros.length;
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(1, 8);
+      eocd.writeUInt16LE(1, 10);
+      eocd.writeUInt32LE(46 + name.length, 12);
+      eocd.writeUInt32LE(dirStart, 16);
+      const bomb = Buffer.concat([localHeader, name, zeros, central, name, eocd]);
+      expect(bomb.length).toBeLessThan(IMPORT_FILE_MAX_BYTES);
       const res = await upload('admin', bomb).expect(400);
       expect(res.body.error.code).toBe('IMPORT_TOO_LARGE');
+
+      // A genuine template whose directory understates one entry: refused as not-the-template (size mismatch).
+      const lying = await filled(['ok-row']);
+      const p = lying.readUInt32LE(lying.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])) + 16);
+      lying.writeUInt32LE(lying.readUInt32LE(p + 24) - 1, p + 24);
+      expect((await upload('admin', lying).expect(400)).body.error.code).toBe('IMPORT_WRONG_TEMPLATE');
 
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load((await template()) as unknown as ArrayBuffer);
