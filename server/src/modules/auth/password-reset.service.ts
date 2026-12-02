@@ -39,6 +39,14 @@ export class PasswordResetService {
    * Only the SHA-256 of the token is stored; the token itself exists only in the email.
    */
   async request(email: string, ip?: string) {
+    try {
+      await this.requestUnsafe(email, ip);
+    } catch (err) {
+      this.logger.error('password reset request failed', err instanceof Error ? err.stack : err);
+    }
+  }
+
+  private async requestUnsafe(email: string, ip?: string) {
     const user = await this.users.findByEmail(email);
     if (!user) return;
 

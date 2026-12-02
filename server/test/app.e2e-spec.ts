@@ -269,10 +269,11 @@ describe('API (real Postgres, real guards)', () => {
     const NEW = 'a-brand-new-passphrase-1';
     it('answers the same for unknown emails, mails a single-use link, and resets everything on use', async () => {
       await http.post('/api/auth/password/forgot').send({ email: 'nobody@test.io' }).expect(204);
+      await new Promise((r) => setTimeout(r, 300));
       expect(mailbox).toHaveLength(0);
 
       await http.post('/api/auth/password/forgot').send({ email: 'member@test.io' }).expect(204);
-      expect(mailbox).toHaveLength(1);
+      await vi.waitFor(() => expect(mailbox).toHaveLength(1));
       expect(mailbox[0].to).toBe('member@test.io');
       const token = /token=([\w-]+)/.exec(mailbox[0].text)![1];
 
@@ -422,6 +423,7 @@ describe('API (real Postgres, real guards)', () => {
         const unknown = await http.post('/api/auth/password/forgot').send({ email: 'ghost@test.io' });
         expect(known.status).toBe(204);
         expect(unknown.status).toBe(204);
+        await new Promise((r) => setTimeout(r, 300)); // let the background attempt fail before the next test
       } finally {
         mailDown = false;
       }

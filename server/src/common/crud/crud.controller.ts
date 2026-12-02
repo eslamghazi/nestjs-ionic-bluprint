@@ -11,7 +11,7 @@ import type { User } from '../../db/schema.js';
 import { changes, snapshot } from '../audit-diff.js';
 import { exportStream, type ExportJob } from './export-file.js';
 import { exportQuerySchema, EXPORT_TYPE, type ExportQuery } from './export.js';
-import { buildTemplate, IMPORT_FILE_MAX_BYTES, parseImport, WrongTemplateError, type ImportDef } from './import.js';
+import { buildTemplate, IMPORT_FILE_MAX_BYTES, ImportTooLargeError, parseImport, WrongTemplateError, type ImportDef } from './import.js';
 import { listQuerySchema, pageSchema, type ListConfig, type ListQuery } from './paginate.js';
 
 const idParam = z.string().uuid();
@@ -156,6 +156,7 @@ export function createCrudController(o: CrudOptions) {
         parsed = await parseImport(o.import, o.createSchema, Buffer.concat(chunks));
       } catch (e) {
         if (e instanceof WrongTemplateError) throw new BadRequestException({ code: 'IMPORT_WRONG_TEMPLATE', message: e.reason });
+        if (e instanceof ImportTooLargeError) throw new BadRequestException({ code: 'IMPORT_TOO_LARGE', message: 'The file is too large' });
         throw e;
       }
       if (parsed.issues.length) throw new BadRequestException(parsed.issues.slice(0, 200)); // surfaces as error.details

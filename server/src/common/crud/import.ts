@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { ZodType } from 'zod';
+import { zipUncompressedSizes } from './zip-guard.js';
 
 type Lang = 'ar' | 'en';
 type Text = Record<Lang, string>;
@@ -45,6 +46,10 @@ const FIRST_DATA_ROW = 3;
 const ACCENT = 'FF1F2937';
 export const DEFAULT_MAX_ROWS = 1000;
 export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024;
+/** What the upload may expand to once unzipped. A real 1,000-row template is well under 5 MB. */
+export const IMPORT_UNZIPPED_MAX_BYTES = 50 * 1024 * 1024;
+/** Rows looked at, blank or not: a sheet that claims a million rows is refused instead of walked. */
+const SCAN_MARGIN = 1000;
 
 /** Excel's list validation holds ~255 characters. */
 const listFormula = (options: string[]) => `"${options.join(',').replace(/"/g, '')}"`;
@@ -98,6 +103,13 @@ export async function buildTemplate(def: ImportDef, lang: Lang): Promise<Buffer>
   meta.addRows([[def.id], [def.version], def.fields.map((f) => f.key)]);
 
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** The upload would expand beyond what an import of `maxRows` rows can need. */
+export class ImportTooLargeError extends Error {
+  constructor() {
+    super('too large');
+  }
 }
 
 /** Thrown for a file that is not this import's template at all (as opposed to rows with bad values). */
@@ -157,6 +169,11 @@ function coerce(f: ImportField, v: unknown): { value?: unknown; error?: string }
  * Rows are returned only when no row has a problem; `issues` lists every problem otherwise.
  */
 export async function parseImport(def: ImportDef, schema: ZodType, file: Buffer): Promise<{ rows: unknown[]; issues: ImportIssue[]; total: number }> {
+  // Checked on the ZIP directory first, so a small upload that inflates to gigabytes never reaches ExcelJS.
+  const sizes = zipUncompressedSizes(file);
+  if (!sizes) throw new WrongTemplateError('notTemplate');
+  if (sizes.reduce((a, b) => a + b, 0) > IMPORT_UNZIPPED_MAX_BYTES) throw new ImportTooLargeError();
+
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(file as unknown as ArrayBuffer);
@@ -179,6 +196,7 @@ export async function parseImport(def: ImportDef, schema: ZodType, file: Buffer)
   const max = def.maxRows ?? DEFAULT_MAX_ROWS;
   let total = 0;
 
+  if (ws.rowCount > FIRST_DATA_ROW + max + SCAN_MARGIN) throw new ImportTooLargeError();
   for (let r = FIRST_DATA_ROW; r <= ws.rowCount; r++) {
     const cells = def.fields.map((_, i) => raw(ws.getCell(r, i + 1).value));
     if (cells.every((c) => c === undefined || (typeof c === 'string' && !c.trim()))) continue; // blank line

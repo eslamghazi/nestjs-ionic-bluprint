@@ -119,8 +119,10 @@ export class TokensController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('password/forgot')
   @HttpCode(204)
-  async forgotPassword(@Body({ schema: forgotPasswordSchema }) body: ForgotPasswordDto, @Req() req: { ip?: string }) {
-    await this.passwordReset.request(body.email, req.ip);
+  forgotPassword(@Body({ schema: forgotPasswordSchema }) body: ForgotPasswordDto, @Req() req: { ip?: string }) {
+    // Not awaited on purpose: for a registered email the work (token, mail) takes longer than for an unknown one,
+    // and that difference would tell an attacker which emails exist. request() never throws (it logs).
+    void this.passwordReset.request(body.email, req.ip);
   }
 
   /** Sets a new password with the emailed token (single use) and signs the user out everywhere. */

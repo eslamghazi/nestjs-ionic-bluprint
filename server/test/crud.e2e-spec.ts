@@ -223,6 +223,22 @@ describe('createCrudController + /bulk', () => {
       expect(await total()).toBe(before + 2);
     });
 
+    it('refuses a zip bomb before inflating it, and a sheet that claims far more rows than allowed', async () => {
+      // A real template whose ZIP directory now claims one entry inflates to ~2 GB.
+      const bomb = await filled(['ok-row']);
+      const p = bomb.readUInt32LE(bomb.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])) + 16);
+      expect(bomb.readUInt32LE(p)).toBe(0x02014b50);
+      bomb.writeUInt32LE(0x7fffffff, p + 24);
+      const res = await upload('admin', bomb).expect(400);
+      expect(res.body.error.code).toBe('IMPORT_TOO_LARGE');
+
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load((await template()) as unknown as ArrayBuffer);
+      wb.worksheets.find((w) => w.name !== '__import')!.getCell(50_000, 1).value = 'far away';
+      const far = await upload('admin', Buffer.from(await wb.xlsx.writeBuffer())).expect(400);
+      expect(far.body.error.code).toBe('IMPORT_TOO_LARGE');
+    });
+
     it('refuses a file that is not the template, and an empty one', async () => {
       const plain = new ExcelJS.Workbook();
       plain.addWorksheet('Sheet1').addRow(['name']);
