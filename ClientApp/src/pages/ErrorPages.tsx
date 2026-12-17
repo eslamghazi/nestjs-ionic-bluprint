@@ -1,6 +1,8 @@
 import { IonContent, IonPage } from '@ionic/react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SiteFooter } from '../components/SiteFooter';
+import './landing.css';
 
 export type ErrorKind = '404' | '403' | '500' | 'offline';
 
@@ -10,17 +12,28 @@ const GLYPH: Record<ErrorKind, string> = { '404': '404', '403': '403', '500': '5
 export function ErrorView({ kind, onAction, actionLabel, href }: { kind: ErrorKind; onAction?: () => void; actionLabel?: string; href?: string }) {
   const { t } = useTranslation();
   return (
-    <main role="alert">
-      <p aria-hidden="true">{GLYPH[kind]}</p>
-      <h1>{t(`errorPage.${kind}.title`)}</h1>
-      <p>{t(`errorPage.${kind}.text`)}</p>
-      {onAction && (
-        <button type="button" onClick={onAction}>
-          {actionLabel ?? t('errorPage.retry')}
-        </button>
-      )}
-      {href && <a href={href}>{t('errorPage.home')}</a>}
-    </main>
+    <div className="bp">
+      <main role="alert" className="bp-page" style={{ flex: 1, display: 'grid', placeContent: 'center', gap: '0.75rem', textAlign: 'center', paddingBlock: '4rem' }}>
+        <p aria-hidden="true" className="bp-title" style={{ fontSize: '5rem', margin: '0 auto' }}>
+          {GLYPH[kind]}
+        </p>
+        <h1 className="bp-h2" style={{ marginBottom: 0 }}>{t(`errorPage.${kind}.title`)}</h1>
+        <p className="bp-sub" style={{ margin: '0 auto' }}>{t(`errorPage.${kind}.text`)}</p>
+        <div>
+          {onAction && (
+            <button type="button" className="bp-tool" onClick={onAction}>
+              {actionLabel ?? t('errorPage.retry')}
+            </button>
+          )}
+          {href && (
+            <a className="bp-tool" href={href}>
+              {t('errorPage.home')}
+            </a>
+          )}
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }
 

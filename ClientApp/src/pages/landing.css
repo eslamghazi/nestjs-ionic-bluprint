@@ -1,0 +1,150 @@
+/* Blueprint look: paper and blue ink by day, cyanotype (pale lines on deep blue) by night. Scoped to .bp so nothing leaks. */
+.bp {
+  --paper: #f3f6fa;
+  --ink: #12263f;
+  --muted: #4b6280;
+  --rule: #1f4e9c;
+  --grid: rgb(31 78 156 / 0.1);
+  --grid-major: rgb(31 78 156 / 0.18);
+  --accent: #b86e00;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  font-family: system-ui, 'Segoe UI', Tahoma, sans-serif;
+}
+.dark .bp {
+  --paper: #0e2a4d;
+  --ink: #e8f0fb;
+  --muted: #a9c2e3;
+  --rule: #9cc2f5;
+  --grid: rgb(232 240 251 / 0.07);
+  --grid-major: rgb(232 240 251 / 0.14);
+  --accent: #f5b942;
+}
+
+.bp-page {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.bp-tool {
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-block-end: 1px solid var(--rule);
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+.bp-tool:hover { color: var(--accent); border-color: var(--accent); }
+.bp-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.bp-hero {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  padding-block: 3.5rem 4.5rem;
+}
+@media (min-width: 52rem) {
+  .bp-hero { grid-template-columns: 1.1fr 0.9fr; padding-block: 5rem 6rem; }
+}
+.bp-title {
+  font-size: clamp(2.25rem, 5.4vw, 4rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  max-width: 16ch;
+}
+[dir='rtl'] .bp-title { letter-spacing: 0; line-height: 1.25; }
+.bp-sub {
+  margin-top: 1.25rem;
+  max-width: 52ch;
+  font-size: 1.125rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* The drawing: strokes draw themselves once, in order. */
+.bp-diagram { width: 100%; height: auto; color: var(--rule); }
+.bp-diagram text { font: 600 13px system-ui, sans-serif; fill: var(--ink); }
+.bp-diagram .dim { font-weight: 400; font-size: 11px; fill: var(--muted); }
+.bp-diagram .box { fill: var(--paper); stroke: currentColor; stroke-width: 1.5; }
+.bp-diagram .hot { stroke: var(--accent); }
+.bp-diagram .draw {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.6s cubic-bezier(0.5, 0, 0.2, 1) forwards;
+  animation-delay: var(--d, 0s);
+}
+.bp-diagram .label { opacity: 0; animation: show 0.5s ease forwards; animation-delay: var(--d, 0s); }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes show { to { opacity: 1; } }
+
+.bp-section { padding-block: 3rem; border-block-start: 1px solid var(--rule); }
+.bp-h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 1.75rem; }
+[dir='rtl'] .bp-h2 { letter-spacing: 0; }
+
+/* Features: a ruled list, two columns, no cards. */
+.bp-list { display: grid; gap: 0 3rem; }
+@media (min-width: 48rem) { .bp-list { grid-template-columns: 1fr 1fr; } }
+.bp-list li { padding-block: 1rem; border-block-end: 1px solid color-mix(in srgb, var(--rule) 35%, transparent); }
+.bp-list h3 { font-weight: 650; }
+.bp-list p { margin-top: 0.25rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.6; max-width: 56ch; }
+
+.bp-stack { font-size: 1.0625rem; line-height: 2; max-width: 60ch; }
+.bp-stack span { white-space: nowrap; }
+.bp-stack span:not(:last-child)::after { content: ',\00a0'; color: var(--muted); }
+[dir='rtl'] .bp-stack span:not(:last-child)::after { content: '،\00a0'; }
+
+/* Quick start is a real sequence, so it is numbered. */
+.bp-steps { counter-reset: step; display: grid; gap: 0.75rem; max-width: 44rem; }
+.bp-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  align-items: baseline;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9375rem;
+  direction: ltr;
+  text-align: left;
+}
+.bp-steps li::before { content: counter(step); color: var(--accent); font-weight: 700; }
+.bp-steps code { overflow-x: auto; white-space: nowrap; padding-block: 0.5rem; border-block-end: 1px dashed var(--rule); }
+
+.bp-foot {
+  margin-top: auto;
+  border-block-start: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(4px);
+}
+.bp-foot-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+  padding-block: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.bp-foot img { height: 1.75rem; width: auto; display: block; }
+.bp-mark-dark { display: none !important; }
+.dark .bp-mark-light { display: none !important; }
+.dark .bp-mark-dark { display: block !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-diagram .draw { animation: none; stroke-dashoffset: 0; }
+  .bp-diagram .label { animation: none; opacity: 1; }
+}
