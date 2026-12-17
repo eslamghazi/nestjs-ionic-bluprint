@@ -19,8 +19,8 @@ export default defineConfig({
       manifest: {
         // Placeholder identity: set the real name once (also in src/locales app.name and index.html).
         id: '/',
-        name: 'App',
-        short_name: 'App',
+        name: 'Blueprint',
+        short_name: 'Blueprint',
         description: 'App',
         lang: 'ar',
         dir: 'auto',

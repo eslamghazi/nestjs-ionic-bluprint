@@ -2,15 +2,13 @@ import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { lazy, Suspense } from 'react';
-import { Route, useLocation } from 'react-router-dom';
+import { Navigate, Route, useLocation } from 'react-router-dom';
 
 import './i18n';
-import RequireAuth from './auth/RequireAuth';
-import { RequirePermission, ROUTE_PERMISSIONS } from './auth/permissions';
 import { useRouteTitle } from './pageTitle';
 import { useUpdateSafePointOnNavigate } from './pwa';
 import { persistOptions, queryClient } from './queryClient';
-import { ErrorBoundary, NotFoundPage } from './pages/ErrorPages';
+import { ErrorBoundary } from './pages/ErrorPages';
 import { UpdateOverlay } from './components/UpdateOverlay';
 
 /* Core CSS required for Ionic components to work properly */
@@ -45,10 +43,7 @@ import './theme/tailwind.css';
 import './theme/theme';
 import './ui/swal.css';
 
-// One chunk per page: the landing page doesn't download the signed-in app, and vice versa.
-const Home = lazy(() => import('./pages/Home'));
 const Landing = lazy(() => import('./pages/Landing'));
-const Login = lazy(() => import('./pages/Login'));
 
 setupIonicReact();
 
@@ -68,19 +63,8 @@ const App: React.FC = () => (
           <UpdateOverlay />
           <Suspense fallback={null}>
           <IonRouterOutlet>
-            <Route path="/login" element={<Login />} />
-            <Route
-              path="/home"
-              element={
-                <RequireAuth>
-                  <RequirePermission permission={ROUTE_PERMISSIONS['/home']}>
-                    <Home />
-                  </RequirePermission>
-                </RequireAuth>
-              }
-            />
             <Route path="/" element={<Landing />} />
-            <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </IonRouterOutlet>
           </Suspense>
         </IonReactRouter>
