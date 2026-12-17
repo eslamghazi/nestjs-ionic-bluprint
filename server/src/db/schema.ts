@@ -19,6 +19,9 @@ export const users = pgTable('users', {
 }, (t) => [
   // The users list sorts by newest first and pages deep: without this every page sorts the whole table.
   index('users_created_at_idx').on(t.createdAt),
+  // `search` is ilike '%x%': a btree cannot serve it, a trigram GIN index can (needs the pg_trgm extension, created by its migration).
+  index('users_email_trgm_idx').using('gin', t.email.op('gin_trgm_ops')),
+  index('users_full_name_trgm_idx').using('gin', t.fullName.op('gin_trgm_ops')),
 ]);
 
 /** Refresh tokens survive restarts and are shared between instances. `id` is SHA-256 of the token. */
@@ -73,6 +76,9 @@ export const auditLog = pgTable(
     index('audit_log_at_idx').on(t.at),
     index('audit_log_actor_idx').on(t.actorId),
     index('audit_log_request_idx').on(t.requestId),
+    // The audit screen's search (see users): the columns people actually type into it.
+    index('audit_log_label_trgm_idx').using('gin', t.entityLabel.op('gin_trgm_ops')),
+    index('audit_log_actor_email_trgm_idx').using('gin', t.actorEmail.op('gin_trgm_ops')),
   ],
 );
 
@@ -89,7 +95,7 @@ export const files = pgTable(
     ownerId: uuid('owner_id').notNull().references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('files_owner_idx').on(t.ownerId)],
+  (t) => [index('files_owner_idx').on(t.ownerId), index('files_name_trgm_idx').using('gin', t.originalName.op('gin_trgm_ops'))],
 );
 
 /** One-time password-reset links. `id` is the SHA-256 of the token that was emailed. */

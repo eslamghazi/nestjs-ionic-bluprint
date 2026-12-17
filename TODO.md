@@ -66,7 +66,7 @@ Built:
 
 Left:
 - **[should] Audit screen** (when UI work starts): table with search, filters (action, entity, user, date range), detail drawer showing the before/after diff and every row of the same request, export button, and a "history" link on any record that opens the log filtered by `entity` + `entityId`.
-- **[should]** Writes are best effort (logged loudly on failure, not in the same transaction as the action). Move to `@nestjs/outbox` if an action must never happen without its row.
+- Audit writes: inside `UnitOfWork.run` the audit row commits or rolls back with the action (a failure throws). Outside one they stay best effort (logged loudly). Failed logins are deliberately outside, so a rejected attempt is still recorded.
 - **[later]** Tamper evidence beyond the trigger (a database owner can still drop the trigger): hash-chain the rows or ship them to write-once storage if you need proof for auditors.
 - **[later]** Archive files are not read back by the API; restoring one means loading the JSON lines into a table.
 - **[should]** Put `AUDIT_ARCHIVE_DIR` on a persistent, backed-up volume (it is not in `docker-compose.yml`).
@@ -95,7 +95,7 @@ Left:
 - 2FA (TOTP) for staff accounts.
 - S3 storage: replace `absolute()/save()/open()/removeWithData()` in `FilesService` with `@nestjs/storage`; the `files` table stays.
 - Files: per-user quota, image thumbnails, signed/expiring download URLs, antivirus hook, multipart uploads (only raw body today).
-- List contract: OR groups, relation and jsonb filters (e.g. users by role), cursor pagination, `pg_trgm` indexes when `ILIKE` search gets slow.
+- List contract: OR groups, relation and jsonb filters (e.g. users by role), cursor pagination, (search already has `pg_trgm` GIN indexes on users, audit and files: the migration creates the extension, which needs CREATE EXTENSION rights).
 - `BaseRepository`: soft delete; import upsert / update-by-key (create-only today).
 - More than one instance: per-process cache (≤30 s stale users/settings) and rate limits multiply; accepted by the no-Redis decision.
 
@@ -171,4 +171,9 @@ Commands
 - PWA updates: found automatically (open, foreground, online, every 10 min), applied only at a safe moment (page change, backgrounded, 30 s idle; never while a field is focused or a mutation runs; screens with unsaved input call `useHoldUpdate(dirty)`), then the "updating" screen shows. 15 s reload fallback and a reload-loop guard. Logic is unit-tested (`updateGate.test.ts`); the real browser flow (new build → overlay → reload) was NOT run: no Chrome on the dev machine. Serve with `deploy/nginx.conf.example` headers (`sw.js`/`index.html` no-cache, `/assets` immutable) or updates are not detected.
 - Client: pages are lazy chunks, vendors split (`vendor-ionic/react/data`), persisted query cache is busted on every build (`VITE_APP_VERSION`).
 - Printed files (server): header with logo + title and footer (project footer, page x of y, printed by + date) on every page in PDF; Excel repeats rows 1-3 (logo, title, who/when, column headings) and has the same footer. Logo = `server/assets/logo.png` or `EXPORT_LOGO_PATH` (Excel shows it up to 20 000 rows). PDF: fixed layout + wrapping + font shrinks with columns (max 40 columns, 5 000 rows), yields to the event loop, `PDF_CONCURRENCY` (2) renders at once, `PDF_TIMEOUT_SECONDS` (90) then 408. All covered by a mocked-Chrome unit test; a real Chrome render (visual check of wide/long reports, Arabic, logo) is NOT verified: no Chrome on the dev machine. The old client-side export in `ClientApp/src/export` is a separate legacy path.
-- Performance: `npm run perf` (autocannon, 20 000 users, PGlite) writes `server/perf/last-run.json`. Baseline: health ~5 400 req/s, /users/me ~2 700, users page 1 ~100 (p99 126 ms), search ~19 (p99 ~590 ms), deep page ~27 (p99 ~690 ms), sign-in ~60 (bcrypt), 20k-row xlsx export 0.66 s. Slow spots: `ilike '%x%'` search (seq scan: add a pg_trgm GIN index on real Postgres) and `count(*)` on every page. PGlite is much slower than a real server: use it to compare commits, not as capacity.
+- Performance: `npm run perf` (autocannon, 20 000 users, PGlite) writes `server/perf/last-run.json`. Baseline: health ~5 400 req/s, /users/me ~2 700, users page 1 ~100 (p99 126 ms), search ~19 (p99 ~590 ms), deep page ~27 (p99 ~690 ms), sign-in ~60 (bcrypt), 20k-row xlsx export 0.66 s. Slow spots: `count(*)` on every page; `ilike '%x%'` search has pg_trgm indexes now, but on 20 000 near-identical rows the planner rightly prefers a seq scan (the perf test proves the index is usable); it pays off on bigger tables. PGlite is much slower than a real server: use it to compare commits, not as capacity.
+
+## Unit of Work
+- `UnitOfWork.run(async () => {...})` (src/common/unit-of-work.ts) puts every query made inside it, in any repository or service, in one transaction (AsyncLocalStorage; repositories keep injecting `db`). Any throw rolls back everything, including the audit row and queued webhook events. Nested `run` joins the outer one.
+- `afterCommit(fn)` runs `fn` only once the transaction committed (cache eviction, notifications). Do not fire-and-forget queries inside `run`; keep mail/push/HTTP after it.
+- Not wrapped on purpose: sign-in (failed-login audit and MFA failure counters must persist when the request is rejected).

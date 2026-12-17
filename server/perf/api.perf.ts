@@ -49,6 +49,7 @@ describe('API performance', () => {
     );
     await pg.db.query(`insert into users (email, password_hash, full_name, roles) values ('root@perf.io', $1, 'Root', '["superadmin"]'::jsonb)`, [hash]);
     await pg.db.query(`insert into notifications (user_id, title) select id, 'n' from users limit 5000`);
+    await pg.db.exec('analyze users'); // a real server's autovacuum does this; without statistics the planner guesses
     await pg.db.query('analyze');
 
     const { AppModule } = await import('../src/app.module.js');
@@ -108,6 +109,13 @@ describe('API performance', () => {
     const byEmail = await plan(`select * from users where email = 'user77@perf.io'`);
     const byUser = await plan(`select * from notifications where user_id = (select id from users limit 1) order by created_at desc limit 20`);
     results.push({ scenario: 'plan: users by email', 'p50 ms': /Seq Scan/.test(byEmail) ? 'SEQ SCAN' : 'index' }, { scenario: 'plan: notifications by user', 'p50 ms': /Seq Scan on notifications/.test(byUser) ? 'SEQ SCAN' : 'index' });
+    // The search box: ilike '%x%' on email or name. A trigram GIN index CAN serve it (proved by forcing the planner). Whether the planner
+    // picks it is its call: on 20 000 near-identical rows a sequential scan is cheaper, the index wins as the table and the term's selectivity grow.
+    await pg.db.exec('set enable_seqscan = off');
+    const search = await plan(`select count(*) from users where email ilike '%user1234%' or full_name ilike '%user1234%'`);
+    await pg.db.exec('reset enable_seqscan');
+    results.push({ scenario: 'plan: users search (index usable)', 'p50 ms': /users_email_trgm_idx/.test(search) ? 'trigram index' : 'NOT USABLE' });
+    expect(search).toMatch(/users_email_trgm_idx/);
     expect(byEmail).not.toMatch(/Seq Scan/);
     expect(byUser).not.toMatch(/Seq Scan on notifications/);
   });

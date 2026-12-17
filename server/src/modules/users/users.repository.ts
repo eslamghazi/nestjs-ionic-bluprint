@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { afterCommit } from '../../common/unit-of-work.js';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { buildQuery, paginate, type ListConfig, type ListQuery } from '../../common/crud/paginate.js';
 import { users, type NewUser, type User } from '../../db/schema.js';
@@ -78,7 +79,7 @@ export class UsersRepository {
 
   async update(id: string, patch: Partial<NewUser>): Promise<User | null> {
     const [row] = await this.db.update(users).set(patch).where(eq(users.id, id)).returning();
-    await this.cache.del(`user:${id}`);
+    await afterCommit(() => this.cache.del(`user:${id}`)); // inside a UnitOfWork: only once it committed
     return row ?? null;
   }
 

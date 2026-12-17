@@ -172,6 +172,14 @@ describe('createCrudController + /bulk', () => {
     });
     expect(await count('uow-kept')).toBe(1);
     expect(await audited('uow.kept')).toBe(1);
+
+    // afterCommit: skipped on rollback, run once on commit.
+    const { afterCommit } = await import('../src/common/unit-of-work.js');
+    const ran: string[] = [];
+    await uow.run(async () => { await afterCommit(() => ran.push('rolled-back')); throw new Error('x'); }).catch(() => undefined);
+    expect(ran).toEqual([]);
+    await uow.run(async () => { await afterCommit(() => ran.push('committed')); expect(ran).toEqual([]); });
+    expect(ran).toEqual(['committed']);
   });
 
   it('checks view/update/delete against the loaded record', async () => {

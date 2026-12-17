@@ -1,0 +1,243 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7abe2cb7-68a8-4f1c-a040-0d94bcec9831",
+  "prevIds": [
+    "77b1961f-2882-45a2-becf-a52797681e09"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_label_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.audit_log_label_trgm_idx",
+        "n|idx|public.audit_log_label_trgm_idx",
+        "e|idx|public.audit_log_label_trgm_idx",
+        "n|rel|public.audit_log_label_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public",
+        "n|col|public.audit_log.entity_label"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_actor_email_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.audit_log_actor_email_trgm_idx",
+        "n|idx|public.audit_log_actor_email_trgm_idx",
+        "e|idx|public.audit_log_actor_email_trgm_idx",
+        "n|rel|public.audit_log_actor_email_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public",
+        "n|col|public.audit_log.actor_email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "files",
+        "files_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.files_name_trgm_idx",
+        "n|idx|public.files_name_trgm_idx",
+        "e|idx|public.files_name_trgm_idx",
+        "n|rel|public.files_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.files",
+        "n|sch|public",
+        "n|col|public.files.original_name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "users",
+        "users_email_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.users_email_trgm_idx",
+        "n|idx|public.users_email_trgm_idx",
+        "e|idx|public.users_email_trgm_idx",
+        "n|rel|public.users_email_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "users",
+        "users_full_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.users_full_name_trgm_idx",
+        "n|idx|public.users_full_name_trgm_idx",
+        "e|idx|public.users_full_name_trgm_idx",
+        "n|rel|public.users_full_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.full_name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_log",
+        "name": "audit_log_label_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entity_label",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_log",
+        "name": "audit_log_actor_email_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "actor_email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "files",
+        "name": "files_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "original_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_email_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_full_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "full_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
