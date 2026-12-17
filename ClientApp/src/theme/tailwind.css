@@ -40,3 +40,11 @@
   --app-fg-muted: #94a3b8;
   --app-line: #263146;
 }
+
+/* Latin is always Inter, Arabic always Cairo: Inter has no Arabic glyphs, so the browser falls through to Cairo per character. */
+:root {
+  --ion-font-family: 'Inter Variable', 'Cairo Variable', system-ui, sans-serif;
+}
+body {
+  font-family: var(--ion-font-family);
+}

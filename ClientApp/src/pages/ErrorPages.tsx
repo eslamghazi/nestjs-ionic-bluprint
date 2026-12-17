@@ -12,21 +12,21 @@ const GLYPH: Record<ErrorKind, string> = { '404': '404', '403': '403', '500': '5
 export function ErrorView({ kind, onAction, actionLabel, href }: { kind: ErrorKind; onAction?: () => void; actionLabel?: string; href?: string }) {
   const { t } = useTranslation();
   return (
-    <div className="bp">
-      <main role="alert" className="bp-page" style={{ flex: 1, display: 'grid', placeContent: 'center', gap: '0.75rem', textAlign: 'center', paddingBlock: '4rem' }}>
-        <p aria-hidden="true" className="bp-title" style={{ fontSize: '5rem', margin: '0 auto' }}>
+    <div className="lp">
+      <main role="alert" className="lp-wrap" style={{ flex: 1, display: 'grid', placeContent: 'center', gap: '0.75rem', textAlign: 'center', paddingBlock: '4rem' }}>
+        <p aria-hidden="true" className="lp-title" style={{ fontSize: '5rem', margin: '0 auto' }}>
           {GLYPH[kind]}
         </p>
-        <h1 className="bp-h2" style={{ marginBottom: 0 }}>{t(`errorPage.${kind}.title`)}</h1>
-        <p className="bp-sub" style={{ margin: '0 auto' }}>{t(`errorPage.${kind}.text`)}</p>
+        <h1 className="lp-h2" style={{ marginBottom: 0 }}>{t(`errorPage.${kind}.title`)}</h1>
+        <p className="lp-sub" style={{ margin: '0 auto' }}>{t(`errorPage.${kind}.text`)}</p>
         <div>
           {onAction && (
-            <button type="button" className="bp-tool" onClick={onAction}>
+            <button type="button" className="lp-pill" onClick={onAction}>
               {actionLabel ?? t('errorPage.retry')}
             </button>
           )}
           {href && (
-            <a className="bp-tool" href={href}>
+            <a className="lp-pill" href={href}>
               {t('errorPage.home')}
             </a>
           )}

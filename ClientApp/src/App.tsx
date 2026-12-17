@@ -4,6 +4,8 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, useLocation } from 'react-router-dom';
 
+import '@fontsource-variable/inter';
+import '@fontsource-variable/cairo';
 import './i18n';
 import { useRouteTitle } from './pageTitle';
 import { useUpdateSafePointOnNavigate } from './pwa';

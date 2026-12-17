@@ -42,7 +42,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/fonts\//],
         // Icons and images too, or the installed app is missing its logo offline. Fonts (large) are fetched on demand.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // Fonts offline: only the Latin (Inter) and Arabic (Cairo) files, not every script the font packages ship.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', '**/{inter,cairo}-{latin,arabic}-wght-normal-*.woff2'],
         // Web-push handlers (push + notificationclick) live in their own file, merged into the generated worker.
         importScripts: ['push-sw.js'],
         globIgnores: ['**/*-legacy-*.js'],
