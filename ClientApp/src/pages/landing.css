@@ -115,8 +115,6 @@
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.lp-term-head { display: flex; gap: 0.4rem; padding: 0.75rem 1rem; border-block-end: 1px solid var(--line); }
-.lp-term-head i { width: 0.65rem; height: 0.65rem; border-radius: 9999px; background: var(--line); }
 .lp-term pre { margin: 0; padding: 1.1rem 1.25rem; overflow-x: auto; font: 0.875rem/1.9 ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 .lp-term .p { color: var(--a); user-select: none; }
 
@@ -135,7 +133,6 @@
   transition: transform 0.25s ease, border-color 0.25s ease;
 }
 .lp-card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--a) 55%, var(--line)); }
-.lp-dot { display: block; width: 2rem; height: 2rem; border-radius: 0.6rem; margin-bottom: 0.9rem; background: linear-gradient(135deg, var(--a), var(--b)); opacity: 0.9; }
 .lp-card h3 { font-weight: 700; font-size: 1.0625rem; }
 .lp-card p { margin-top: 0.4rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.65; }
 

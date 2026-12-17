@@ -43,6 +43,7 @@ describe('PDF export', () => {
     expect(header).toContain('data:image/png;base64,AAAA');
     expect(header).toContain('Report &amp; Co');
     expect(footer).toContain('Acme Ltd');
+    expect(footer).toContain("'Inter','Cairo'");
     expect(footer).toContain('class="pageNumber"');
     expect(footer).toContain('class="totalPages"');
     expect(footer).toContain('Printed by: Ann');

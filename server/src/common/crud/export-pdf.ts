@@ -1,5 +1,6 @@
 import { BadRequestException, RequestTimeoutException, ServiceUnavailableException } from '@nestjs/common';
 import { chromium } from 'playwright-core';
+import { FONT_STACK, loadFontCss } from './export-brand.js';
 import { printStrings, type XlsxOptions } from './export.js';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -58,13 +59,14 @@ export async function renderPdf(o: Omit<XlsxOptions, 'rows'> & { rows: Record<st
   const cols = weights.map((w) => `<col style="width:${((w / total) * 100).toFixed(2)}%">`).join('');
   const head = o.columns.map((c) => `<th>${esc(c.header[o.lang])}</th>`).join('');
 
+  const fonts = await loadFontCss();
   const parts: string[] = [];
   for (let i = 0; i < o.rows.length; i += 250) {
     for (const r of o.rows.slice(i, i + 250)) parts.push(`<tr>${o.columns.map((c) => `<td>${esc(cell(c, r))}</td>`).join('')}</tr>`);
     await tick(); // let other requests run between slices
   }
-  const html = `<!doctype html><html lang="${o.lang}" dir="${dir}"><head><meta charset="utf-8"><style>
-body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:${fontFor(o.columns.length)}px;color:#111;margin:0}
+  const html = `<!doctype html><html lang="${o.lang}" dir="${dir}"><head><meta charset="utf-8"><style>${fonts}
+body{font-family:${FONT_STACK};font-size:${fontFor(o.columns.length)}px;color:#111;margin:0}
 table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}tr{break-inside:avoid}
 th{background:#1f2937;color:#fff;padding:4px;text-align:center;overflow-wrap:anywhere}
 td{border-bottom:1px solid #ddd;padding:3px 4px;overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
@@ -72,11 +74,11 @@ td{border-bottom:1px solid #ddd;padding:3px 4px;overflow-wrap:anywhere;word-brea
 <table><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead><tbody>${parts.join('')}</tbody></table></body></html>`;
 
   // Chrome renders these two templates on every page; they cannot see the page's CSS, so everything is inline.
-  const base = `width:100%;box-sizing:border-box;padding:0 10mm;font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:${dir};-webkit-print-color-adjust:exact;`;
-  const headerTemplate = `<div style="${base}display:flex;align-items:center;gap:10px;font-size:10px;border-bottom:1px solid #d1d5db;padding-bottom:4px">
+  const base = `width:100%;box-sizing:border-box;padding:0 10mm;font-family:${FONT_STACK};direction:${dir};-webkit-print-color-adjust:exact;`;
+  const headerTemplate = `<style>${fonts}</style><div style="${base}display:flex;align-items:center;gap:10px;font-size:10px;border-bottom:1px solid #d1d5db;padding-bottom:4px">
 ${o.logo ? `<img src="${o.logo.dataUrl}" style="height:30px;width:30px;object-fit:contain"/>` : ''}
 <span style="font-size:15px;font-weight:700;color:#111">${esc(o.title[o.lang])}</span></div>`;
-  const footerTemplate = `<div style="${base}display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;color:#444;border-top:1px solid #d1d5db;padding-top:4px">
+  const footerTemplate = `<style>${fonts}</style><div style="${base}display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;color:#444;border-top:1px solid #d1d5db;padding-top:4px">
 <span style="flex:1;text-align:start">${esc(o.footer)}${o.credit ? `<br/><span style="font-size:8px;color:#777">${esc(o.credit)}</span>` : ''}</span>
 ${o.mark ? `<img src="${o.mark}" style="height:14px;width:auto"/>` : ''}
 <span style="flex:0 0 auto;font-weight:600">${esc(s.page)} <span class="pageNumber"></span> ${esc(s.of)} <span class="totalPages"></span></span>

@@ -41,3 +41,28 @@ export function loadMark(): Promise<string | null> {
   mark ??= readFile(resolve('assets/brand/calaix-wordmark-light.svg')).then((b) => `data:image/svg+xml;base64,${b.toString('base64')}`, () => null);
   return mark;
 }
+
+let fontCss: Promise<string> | undefined;
+
+/**
+ * Inter (Latin) and Cairo (Arabic) as inline @font-face rules, so a PDF looks the same on every server (headless Chrome has no web access
+ * and the server may have neither font installed). Inter has no Arabic glyphs, so Arabic text falls through to Cairo per character.
+ * A missing file only drops that font: the stack still ends in system fonts.
+ */
+export function loadFontCss(): Promise<string> {
+  fontCss ??= (async () => {
+    const face = async (family: string, file: string) => {
+      try {
+        const b64 = (await readFile(resolve('assets/fonts', file))).toString('base64');
+        return `@font-face{font-family:'${family}';font-weight:100 900;src:url(data:font/woff2;base64,${b64}) format('woff2')}`;
+      } catch {
+        return '';
+      }
+    };
+    return (await face('Inter', 'inter-latin-wght-normal.woff2')) + (await face('Cairo', 'cairo-arabic-wght-normal.woff2'));
+  })();
+  return fontCss;
+}
+
+/** The one font stack every printed file uses. */
+export const FONT_STACK = "'Inter','Cairo','Segoe UI',Tahoma,Arial,sans-serif";

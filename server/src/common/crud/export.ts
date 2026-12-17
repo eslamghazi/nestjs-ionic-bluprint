@@ -71,11 +71,13 @@ export async function writeXlsx(out: Writable, o: XlsxOptions): Promise<number> 
     // Rows 1-3 (logo + title, printed by, column headings) repeat at the top of every printed page.
     pageSetup: { orientation: 'landscape', fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:3' },
   });
-  ws.columns = o.columns.map((c) => ({ key: c.key, width: c.width ?? 22 }));
+  // Inter for Latin, Cairo for Arabic (the viewer needs them installed; otherwise Excel substitutes its default).
+  const fontName = rtl ? 'Cairo' : 'Inter';
+  ws.columns = o.columns.map((c) => ({ key: c.key, width: c.width ?? 22, style: { font: { name: fontName } } }));
 
   const last = o.columns.length;
   const titleRow = ws.addRow([o.title[o.lang]]);
-  titleRow.font = { bold: true, size: 16 };
+  titleRow.font = { name: fontName, bold: true, size: 16 };
   titleRow.height = 40;
   titleRow.alignment = { vertical: 'middle', horizontal: 'left', indent: o.logo ? 6 : 0 }; // leaves room for the logo; flips with the sheet in RTL
   if (o.logo && inMemory) {
@@ -87,7 +89,7 @@ export async function writeXlsx(out: Writable, o: XlsxOptions): Promise<number> 
   ws.mergeCells(2, 1, 2, last);
 
   const head = ws.addRow(o.columns.map((c) => c.header[o.lang]));
-  head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  head.font = { name: fontName, bold: true, color: { argb: 'FFFFFFFF' } };
   head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2937' } };
   head.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: last } };

@@ -65,11 +65,6 @@ const Landing: React.FC = () => {
               {l.subtitle}
             </p>
             <div className="lp-term lp-in" style={d(0.35)} aria-label={l.quickStartHeading}>
-              <div className="lp-term-head" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </div>
               <pre>
                 {l.quickStart.map((c) => (
                   <div key={c}>
@@ -89,7 +84,6 @@ const Landing: React.FC = () => {
               {l.features.map((f) => (
                 <li key={f.title}>
                   <div className="lp-card">
-                    <span className="lp-dot" aria-hidden="true" />
                     <h3>{f.title}</h3>
                     <p>{f.body}</p>
                   </div>
