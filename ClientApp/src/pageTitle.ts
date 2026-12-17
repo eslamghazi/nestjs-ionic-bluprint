@@ -7,6 +7,7 @@ import { matchPath, useLocation } from 'react-router-dom';
  * The tab title becomes "Page · App" and follows the language.
  */
 export const PAGE_TITLES: Record<string, string> = {
+  '/': 'titles.landing',
   '/login': 'titles.login',
   '/home': 'titles.home',
 };

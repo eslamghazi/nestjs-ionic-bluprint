@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, Req, StreamableFile, type Type } from '@nestjs/common';
 import type { Readable } from 'node:stream';
 import { CurrentUser } from '@nestjs/authentication';
+import { UnitOfWork } from '../unit-of-work.js';
 import { AuditService } from '../../modules/audit/audit.service.js';
 import { SettingsService } from '../../modules/settings/settings.service.js';
 import { AuthorizationService, Can } from '@nestjs/authorization';
@@ -24,7 +25,7 @@ const labelOf = (row: unknown) => {
 };
 
 /** What the controller needs from a service. Method syntax keeps it assignable from any BaseService<Table>. */
-interface CrudService {
+export interface CrudService {
   page(q: ListQuery, config: never): Promise<{ items: unknown[] }>;
   exportRows(q: ListQuery, config: never, ids: string[] | undefined, cap: number): Promise<unknown[]>;
   get(id: string): Promise<unknown>;
@@ -32,7 +33,12 @@ interface CrudService {
   createMany(values: never): Promise<number>;
   update(id: string, patch: never): Promise<unknown>;
   remove(id: string): Promise<void>;
+  trash(q: ListQuery, config: never): Promise<{ items: unknown[] }>;
+  getTrashed(id: string): Promise<unknown>;
+  restore(id: string): Promise<void>;
+  purge(id: string): Promise<void>;
 }
+const dryRunQuery = z.object({ dryRun: z.enum(['1', 'true']).optional() });
 const langQuery = z.object({ lang: z.enum(['ar', 'en']).default('en') });
 const bulkSchema = z.object({ items: z.array(z.unknown()).min(1).max(1000) });
 
@@ -51,6 +57,8 @@ interface CrudOptions {
   serialize?: (row: never) => unknown;
   /** Turns on `GET import/template` and `POST import` (an xlsx body); rows are validated with createSchema. */
   import?: ImportDef;
+  /** Tables with a `deletedAt` column: turns on `GET trash`, `POST :id/restore`, `DELETE :id/purge` (delete only stamps the row). */
+  softDelete?: boolean;
   /** Turns on `GET export` (xlsx/pdf of the current view); needs an `export` ability on the policy. */
   export?: { title: ExportJob['title']; columns: ExportJob['columns'] };
 }
@@ -75,6 +83,7 @@ export function createCrudController(o: CrudOptions) {
     @Inject(AuthorizationService) readonly authz!: AuthorizationService;
     @Inject(SettingsService) readonly settings!: SettingsService;
     @Inject(AuditService) readonly audit!: AuditService;
+    @Inject(UnitOfWork) readonly uow!: UnitOfWork;
 
     @Get()
     @Can(o.policy, 'list')
@@ -88,8 +97,11 @@ export function createCrudController(o: CrudOptions) {
     @Can(o.policy, 'create')
     @ApiCreatedResponse({ standardSchema: o.responseSchema })
     async create(@CurrentUser() actor: User, @Body({ schema: o.createSchema }) body: unknown) {
-      const row = (await this.service.create(body as never)) as Record<string, unknown>;
-      await this.audit.log({ actorId: actor.id, action: `${o.route}.created`, entity: o.route, entityId: String(row.id), entityLabel: labelOf(row), before: null, after: snapshot(row) });
+      const row = await this.uow.run(async () => {
+        const created = (await this.service.create(body as never)) as Record<string, unknown>;
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.created`, entity: o.route, entityId: String(created.id), entityLabel: labelOf(created), before: null, after: snapshot(created) });
+        return created;
+      });
       return out(row);
     }
 
@@ -106,8 +118,11 @@ export function createCrudController(o: CrudOptions) {
         else for (const issue of r.error.issues) errors.push({ row: i + 1, field: issue.path.join('.'), message: issue.message });
       });
       if (errors.length) throw new BadRequestException(errors.slice(0, 200)); // surfaces as error.details
-      const created = await this.service.createMany(items as never);
-      await this.audit.log({ actorId: actor.id, action: `${o.route}.bulk.created`, entity: o.route, payload: { count: created } });
+      const created = await this.uow.run(async () => {
+        const n = await this.service.createMany(items as never);
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.bulk.created`, entity: o.route, payload: { count: n } });
+        return n;
+      });
       return { created };
     }
 
@@ -142,7 +157,7 @@ export function createCrudController(o: CrudOptions) {
     @Post('import')
     @Can(o.policy, 'create')
     @ApiCreatedResponse({ standardSchema: z.object({ created: z.number() }) })
-    async importFile(@CurrentUser() actor: User, @Req() req: Readable) {
+    async importFile(@CurrentUser() actor: User, @Req() req: Readable, @Query({ schema: dryRunQuery }) dry: z.infer<typeof dryRunQuery>) {
       if (!o.import) throw new NotFoundException();
       const chunks: Buffer[] = [];
       let size = 0;
@@ -159,11 +174,51 @@ export function createCrudController(o: CrudOptions) {
         if (e instanceof ImportTooLargeError) throw new BadRequestException({ code: 'IMPORT_TOO_LARGE', message: 'The file is too large' });
         throw e;
       }
+      // `?dryRun=1`: report what an import WOULD do (problems and the first rows) and write nothing, so the screen can preview before confirming.
+      if (dry.dryRun) return { dryRun: true, ok: parsed.issues.length === 0 && parsed.rows.length > 0, total: parsed.total, issues: parsed.issues.slice(0, 200), preview: parsed.rows.slice(0, 20) };
       if (parsed.issues.length) throw new BadRequestException(parsed.issues.slice(0, 200)); // surfaces as error.details
       if (!parsed.rows.length) throw new BadRequestException({ code: 'IMPORT_EMPTY', message: 'The file has no data' });
-      const created = await this.service.createMany(parsed.rows as never);
-      await this.audit.log({ actorId: actor.id, action: `${o.route}.imported`, entity: o.route, payload: { count: created, rows: parsed.total } });
+      const rows = parsed.rows;
+      const created = await this.uow.run(async () => {
+        const n = await this.service.createMany(rows as never);
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.imported`, entity: o.route, payload: { count: n, rows: parsed.total } });
+        return n;
+      });
       return { created };
+    }
+
+    /** Soft-delete tables: the recycle bin. Declared before :id. */
+    @Get('trash')
+    @Can(o.policy, 'list')
+    async trash(@Query({ schema: listQuerySchema }) q: ListQuery) {
+      if (!o.softDelete) throw new NotFoundException();
+      const page = await this.service.trash(q, o.list as never);
+      return { ...page, items: page.items.map(out) };
+    }
+
+    @Post(':id/restore')
+    @Can.Anyone()
+    @HttpCode(204)
+    async restore(@CurrentUser() actor: User, @Param('id', { schema: idParam }) id: string) {
+      if (!o.softDelete) throw new NotFoundException();
+      await this.uow.run(async () => {
+        await this.authz.authorize(o.policy, 'delete', actor, await this.service.getTrashed(id)); // whoever may delete a record may restore it
+        await this.service.restore(id);
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.restored`, entity: o.route, entityId: id });
+      });
+    }
+
+    /** Permanent. Only works on rows already in the trash. */
+    @Delete(':id/purge')
+    @Can.Anyone()
+    @HttpCode(204)
+    async purge(@CurrentUser() actor: User, @Param('id', { schema: idParam }) id: string) {
+      if (!o.softDelete) throw new NotFoundException();
+      await this.uow.run(async () => {
+        await this.authz.authorize(o.policy, 'delete', actor, await this.service.getTrashed(id));
+        await this.service.purge(id);
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.purged`, entity: o.route, entityId: id });
+      });
     }
 
     @Get(':id')
@@ -179,10 +234,13 @@ export function createCrudController(o: CrudOptions) {
     @Can.Anyone()
     @ApiOkResponse({ standardSchema: o.responseSchema })
     async update(@CurrentUser() actor: User, @Param('id', { schema: idParam }) id: string, @Body({ schema: o.updateSchema }) body: unknown) {
-      const before = (await this.service.get(id)) as Record<string, unknown>;
-      await this.authz.authorize(o.policy, 'update', actor, before);
-      const after = (await this.service.update(id, body as never)) as Record<string, unknown>;
-      await this.audit.log({ actorId: actor.id, action: `${o.route}.updated`, entity: o.route, entityId: id, entityLabel: labelOf(after), ...changes(before, after) });
+      const after = await this.uow.run(async () => {
+        const before = (await this.service.get(id)) as Record<string, unknown>;
+        await this.authz.authorize(o.policy, 'update', actor, before);
+        const updated = (await this.service.update(id, body as never)) as Record<string, unknown>;
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.updated`, entity: o.route, entityId: id, entityLabel: labelOf(updated), ...changes(before, updated) });
+        return updated;
+      });
       return out(after);
     }
 
@@ -190,10 +248,12 @@ export function createCrudController(o: CrudOptions) {
     @Can.Anyone()
     @HttpCode(204)
     async remove(@CurrentUser() actor: User, @Param('id', { schema: idParam }) id: string) {
-      const row = (await this.service.get(id)) as Record<string, unknown>;
-      await this.authz.authorize(o.policy, 'delete', actor, row);
-      await this.service.remove(id);
-      await this.audit.log({ actorId: actor.id, action: `${o.route}.deleted`, entity: o.route, entityId: id, entityLabel: labelOf(row), before: snapshot(row), after: null });
+      await this.uow.run(async () => {
+        const row = (await this.service.get(id)) as Record<string, unknown>;
+        await this.authz.authorize(o.policy, 'delete', actor, row);
+        await this.service.remove(id);
+        await this.audit.log({ actorId: actor.id, action: `${o.route}.deleted`, entity: o.route, entityId: id, entityLabel: labelOf(row), before: snapshot(row), after: null });
+      });
     }
   }
   return CrudController;

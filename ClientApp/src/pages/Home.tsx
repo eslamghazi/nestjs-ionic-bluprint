@@ -1,11 +1,13 @@
-import { IonButton, IonButtons, IonContent, IonHeader, IonPage, IonTitle, IonToolbar } from '@ionic/react';
+import { IonButton, IonButtons, IonHeader, IonTitle, IonToolbar } from '@ionic/react';
 import { useTranslation } from 'react-i18next';
 
 import { tokensControllerLogout, useUsersControllerMe } from '../api/generated';
 import { clearSession } from '../auth/session';
+import { AppPage } from '../components/AppPage';
+import { PreferencesBar } from '../components/PreferencesBar';
 
 const Home: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const me = useUsersControllerMe();
 
   const logout = async () => {
@@ -15,18 +17,21 @@ const Home: React.FC = () => {
   };
 
   return (
-    <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>{t('app.name')}</IonTitle>
-          <IonButtons slot="end">
-            <IonButton onClick={() => i18n.changeLanguage(i18n.language === 'ar' ? 'en' : 'ar')}>{t('home.language')}</IonButton>
-            <IonButton onClick={logout}>{t('home.logout')}</IonButton>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent className="ion-padding">{me.data && <h2>{t('home.hello', { name: me.data.fullName })}</h2>}</IonContent>
-    </IonPage>
+    <AppPage
+      header={
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>{t('app.name')}</IonTitle>
+            <IonButtons slot="end">
+              <PreferencesBar />
+              <IonButton onClick={logout}>{t('home.logout')}</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+      }
+    >
+      <div className="p-4">{me.data && <h2 className="text-xl font-semibold">{t('home.hello', { name: me.data.fullName })}</h2>}</div>
+    </AppPage>
   );
 };
 

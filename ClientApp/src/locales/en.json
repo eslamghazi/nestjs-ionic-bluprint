@@ -12,7 +12,10 @@
     "password": "Password",
     "submit": "Sign in",
     "error": "Wrong email or password",
-    "tooMany": "Too many attempts, try again shortly"
+    "tooMany": "Too many attempts, try again shortly",
+    "code": "Authenticator code",
+    "codeHint": "Enter the code from your authenticator app (or a recovery code).",
+    "badCode": "That code is not valid."
   },
   "home": {
     "hello": "Hello, {{name}}",
@@ -31,10 +34,13 @@
     "unknown": "An unexpected error occurred"
   },
   "pwa": {
-    "offlineReady": "The app is ready to work offline"
+    "offlineReady": "The app is ready to work offline",
+    "updatingTitle": "A new version is available",
+    "updatingBody": "Updating the app. This takes a few seconds and the page will reload."
   },
   "footer": {
-    "line": "Built by our team"
+    "builtBy": "Built by Eng. Eslam Gamal Ghazi",
+    "poweredBy": "Powered by"
   },
   "modal": {
     "ok": "OK",
@@ -93,7 +99,8 @@
   "titles": {
     "login": "Sign in",
     "home": "Home",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "landing": "Blueprint"
   },
   "import": {
     "template": "Download template",
@@ -118,5 +125,92 @@
     "confirmText": "{{count}} row(s) will be imported.",
     "start": "Import",
     "done": "{{count}} row(s) imported"
+  },
+  "media": {
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Close",
+    "download": "Download",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "play": "Play",
+    "pause": "Pause"
+  },
+  "landing": {
+    "badge": "Blueprint",
+    "title": "A NestJS + Ionic starting point you don't have to rebuild",
+    "subtitle": "Auth, roles, files, notifications, import/export and a generic list contract are already done, tested and documented. Start your next project from here.",
+    "signIn": "Sign in",
+    "apiDocs": "API docs",
+    "included": "What's included",
+    "stack": "Built with",
+    "quickStart": "Quick start",
+    "preferences": "Preferences",
+    "dark": "Dark mode",
+    "light": "Light mode",
+    "features": [
+      {
+        "title": "Auth and sessions",
+        "body": "JWT with rotating refresh tokens, per-device sessions, lockout, password reset."
+      },
+      {
+        "title": "Roles and privileges",
+        "body": "Roles plus per-user grant/deny. Deny-by-default on every route."
+      },
+      {
+        "title": "One list contract",
+        "body": "Pagination, search, sort and filters run on the server for every table, export and import."
+      },
+      {
+        "title": "Files",
+        "body": "Per-category size and type limits, content sniffing, authenticated download."
+      },
+      {
+        "title": "Notifications",
+        "body": "In-app inbox, live updates, Telegram bot and browser push from one notify() call."
+      },
+      {
+        "title": "Import and export",
+        "body": "Excel, CSV and PDF generated on the server from the same query as the table."
+      },
+      {
+        "title": "Audit and settings",
+        "body": "Append-only audit log with retention, and runtime settings."
+      },
+      {
+        "title": "PWA and mobile",
+        "body": "Installable, offline-aware, Capacitor-ready."
+      },
+      {
+        "title": "Arabic and English",
+        "body": "RTL-aware i18n, light and dark themes, accessible components."
+      },
+      {
+        "title": "Ready to deploy",
+        "body": "Production env checks, health probes, backups and a release branch."
+      }
+    ]
+  },
+  "resource": {
+    "created": "Created",
+    "updated": "Saved",
+    "deleted": "Moved to trash",
+    "restored": "Restored",
+    "purged": "Deleted permanently"
+  },
+  "form": {
+    "errors": {
+      "required": "This field is required",
+      "tooSmall": "At least {{min}}",
+      "tooBig": "At most {{max}}",
+      "invalid": "Invalid value",
+      "format": {
+        "email": "Enter a valid email",
+        "url": "Enter a valid link",
+        "uuid": "Invalid id"
+      }
+    }
   }
 }

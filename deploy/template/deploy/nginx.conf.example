@@ -1,0 +1,28 @@
+server {
+  listen 80;
+  server_name app.example.com;           # put certbot/TLS in front: production requires https URLs
+  root /srv/app/web;                       # the `web` folder of this branch
+  client_max_body_size 25m;                # >= the largest category in file-categories.ts
+
+  location /api/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;                   # lets the notifications SSE stream through
+    proxy_read_timeout 1h;
+  }
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+
+  # Hashed build files never change: the browser keeps them for a year and asks for nothing.
+  location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }
+
+  # The files that decide which version runs must be re-checked every time, or updates are not detected.
+  location = /sw.js { add_header Cache-Control "no-cache"; }
+  location = /push-sw.js { add_header Cache-Control "no-cache"; }
+  location = /index.html { add_header Cache-Control "no-cache"; }
+  location = /manifest.webmanifest { add_header Cache-Control "no-cache"; }
+
+  location / { try_files $uri /index.html; }   # SPA routes
+}

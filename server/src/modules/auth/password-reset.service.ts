@@ -1,3 +1,4 @@
+import { UnitOfWork } from '../../common/unit-of-work.js';
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDrizzle } from '@nestjs/drizzle';
@@ -32,6 +33,7 @@ export class PasswordResetService {
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
+    private readonly uow: UnitOfWork,
   ) {}
 
   /**
@@ -51,8 +53,11 @@ export class PasswordResetService {
     if (!user) return;
 
     const token = randomBytes(32).toString('base64url');
-    await this.db.delete(passwordResetTokens).where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
-    await this.db.insert(passwordResetTokens).values({ id: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + TTL_MS) });
+    // Swap the old link for the new one atomically: a failure must not leave the user with no valid link.
+    await this.uow.run(async () => {
+      await this.db.delete(passwordResetTokens).where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)));
+      await this.db.insert(passwordResetTokens).values({ id: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + TTL_MS) });
+    });
 
     const lang = user.locale === 'en' ? 'en' : 'ar';
     const link = `${this.config.get('APP_URL', { infer: true })}/reset-password?token=${token}`;
@@ -67,17 +72,20 @@ export class PasswordResetService {
 
   /** One use only: the update that marks the token used is the check, so two parallel requests cannot both win. */
   async reset(token: string, newPassword: string, ip?: string) {
-    const [row] = await this.db
-      .update(passwordResetTokens)
-      .set({ usedAt: new Date() })
-      .where(and(eq(passwordResetTokens.id, sha256(token)), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
-      .returning({ userId: passwordResetTokens.userId });
-    if (!row) throw new BadRequestException({ code: 'RESET_TOKEN_INVALID', message: 'The reset link is invalid or has expired' });
+    // The token is spent, the password changed and the sessions ended together, or not at all: a failure midway must not burn the link.
+    await this.uow.run(async () => {
+      const [row] = await this.db
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.id, sha256(token)), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
+        .returning({ userId: passwordResetTokens.userId });
+      if (!row) throw new BadRequestException({ code: 'RESET_TOKEN_INVALID', message: 'The reset link is invalid or has expired' });
 
-    // registerSuccess clears the failed-attempt counter and any lock: a reset is also how a locked-out user gets back in.
-    await this.users.update(row.userId, { passwordHash: await CredentialsService.hash(newPassword) });
-    await this.users.registerSuccess(row.userId);
-    await this.tokens.revokeAll(row.userId);
-    await this.audit.log({ actorId: row.userId, action: 'auth.password.reset', entity: 'user', entityId: row.userId, ip });
+      // registerSuccess clears the failed-attempt counter and any lock: a reset is also how a locked-out user gets back in.
+      await this.users.update(row.userId, { passwordHash: await CredentialsService.hash(newPassword) });
+      await this.users.registerSuccess(row.userId);
+      await this.tokens.revokeAll(row.userId);
+      await this.audit.log({ actorId: row.userId, action: 'auth.password.reset', entity: 'user', entityId: row.userId, ip });
+    });
   }
 }

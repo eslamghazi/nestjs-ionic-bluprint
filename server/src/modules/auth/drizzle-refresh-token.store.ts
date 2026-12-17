@@ -5,7 +5,7 @@ import {
   type RefreshTokenStore,
 } from '@nestjs/authentication';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, eq, gt, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, lt, notInArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { refreshTokens, revokedTokenFamilies } from '../../db/schema.js';
 
@@ -71,21 +71,30 @@ export class DrizzleRefreshTokenStore implements RefreshTokenStore {
 
   /** A session is a refresh-token family: one per sign-in, rotated on every refresh. */
   async listSessions(userId: string) {
-    const rows = await this.db.execute<{ family_id: string; started_at: Date; last_used_at: Date; expires_at: Date; claims: { ua?: string; ip?: string } | null }>(sql`
-      select family_id, min(created_at) as started_at, max(created_at) as last_used_at, max(family_expires_at) as expires_at,
-        (array_agg(claims order by created_at))[1] as claims
-      from ${refreshTokens}
-      where user_id = ${userId} and family_expires_at > now()
-        and family_id not in (select family_id from ${revokedTokenFamilies})
-      group by family_id order by last_used_at desc`);
-    return rows.rows.map((r) => ({
-      id: r.family_id,
-      startedAt: new Date(r.started_at).toISOString(),
-      lastUsedAt: new Date(r.last_used_at).toISOString(),
-      expiresAt: new Date(r.expires_at).toISOString(),
-      userAgent: r.claims?.ua || null,
-      ip: r.claims?.ip || null,
-    }));
+    const rows = await this.db
+      .select({ familyId: refreshTokens.familyId, createdAt: refreshTokens.createdAt, expiresAt: refreshTokens.familyExpiresAt, claims: refreshTokens.claims })
+      .from(refreshTokens)
+      .where(
+        and(
+          eq(refreshTokens.userId, userId),
+          gt(refreshTokens.familyExpiresAt, new Date()),
+          notInArray(refreshTokens.familyId, this.db.select({ f: revokedTokenFamilies.familyId }).from(revokedTokenFamilies)),
+        ),
+      )
+      .orderBy(asc(refreshTokens.createdAt));
+    // One session per family: first token = sign-in (and its user agent / ip), last = latest refresh.
+    const families = new Map<string, { id: string; startedAt: Date; lastUsedAt: Date; expiresAt: Date; claims: { ua?: string; ip?: string } | null }>();
+    for (const r of rows) {
+      const f = families.get(r.familyId);
+      if (!f) families.set(r.familyId, { id: r.familyId, startedAt: r.createdAt, lastUsedAt: r.createdAt, expiresAt: r.expiresAt, claims: r.claims as { ua?: string; ip?: string } | null });
+      else {
+        f.lastUsedAt = r.createdAt;
+        if (r.expiresAt > f.expiresAt) f.expiresAt = r.expiresAt;
+      }
+    }
+    return [...families.values()]
+      .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime())
+      .map((f) => ({ id: f.id, startedAt: f.startedAt.toISOString(), lastUsedAt: f.lastUsedAt.toISOString(), expiresAt: f.expiresAt.toISOString(), userAgent: f.claims?.ua || null, ip: f.claims?.ip || null }));
   }
 
   async ownsFamily(userId: string, familyId: string) {
@@ -98,9 +107,7 @@ export class DrizzleRefreshTokenStore implements RefreshTokenStore {
   }
 
   async revokeUserRefreshTokens(userId: string) {
-    await this.db.execute(sql`
-      insert into ${revokedTokenFamilies} (family_id)
-      select distinct family_id from ${refreshTokens} where user_id = ${userId}
-      on conflict do nothing`);
+    const fams = await this.db.selectDistinct({ familyId: refreshTokens.familyId }).from(refreshTokens).where(eq(refreshTokens.userId, userId));
+    if (fams.length) await this.db.insert(revokedTokenFamilies).values(fams).onConflictDoNothing();
   }
 }

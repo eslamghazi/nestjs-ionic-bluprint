@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { and, asc, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { createWriteStream } from 'node:fs';
 import { mkdir, rename, rm } from 'node:fs/promises';
@@ -52,7 +52,7 @@ export class AuditRetentionService {
       const rows: (typeof auditLog.$inferSelect)[] = await this.db
         .select()
         .from(auditLog)
-        .where(and(lt(auditLog.at, cutoff), last ? sql`(${auditLog.at}, ${auditLog.id}) > (${last.at}, ${last.id})` : undefined))
+        .where(and(lt(auditLog.at, cutoff), last ? or(gt(auditLog.at, last.at), and(eq(auditLog.at, last.at), gt(auditLog.id, last.id))) : undefined))
         .orderBy(asc(auditLog.at), asc(auditLog.id))
         .limit(BATCH);
       for (const r of rows) gzip.write(JSON.stringify(r) + '\n');

@@ -20,6 +20,8 @@ export const PERMISSIONS = [
   'settings.manage', // application settings
   'audit.view', // read the audit log
   'audit.export', // export the audit log
+  'webhooks.manage', // outgoing webhooks and the job queue
+  'comments.moderate', // delete other people's comments
   'page.dashboard',
   'page.users',
   'page.settings',
@@ -46,7 +48,7 @@ const ADMIN: Permission[] = [
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[] | '*'> = {
   superadmin: '*',
-  support: [...ADMIN, 'users.disable', 'users.roles', 'privileges.manage', 'settings.manage', 'page.settings', 'page.reports', 'audit.view', 'audit.export', 'page.audit'],
+  support: [...ADMIN, 'users.disable', 'users.roles', 'privileges.manage', 'settings.manage', 'page.settings', 'page.reports', 'audit.view', 'audit.export', 'page.audit', 'webhooks.manage', 'comments.moderate'],
   admin: ADMIN,
   user: ['page.dashboard'],
 };

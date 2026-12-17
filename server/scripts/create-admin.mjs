@@ -1,6 +1,8 @@
 // npm run admin:create -- admin@example.com "Full Name"   (password prompt-free: set ADMIN_PASSWORD)
 import bcrypt from 'bcrypt';
 import pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { users } from '../dist/db/schema.js'; // needs `npm run build` first
 
 const [email, fullName = 'Admin'] = process.argv.slice(2);
 const password = process.env.ADMIN_PASSWORD;
@@ -17,17 +19,15 @@ if (!process.env.DATABASE_URL) {
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
+  const db = drizzle({ client });
   const hash = await bcrypt.hash(password, 12);
   // Re-running resets the password and re-enables the account: the recovery path if you lock yourself out.
-  const { rows } = await client.query(
-    `insert into users (email, password_hash, full_name, roles, email_verified)
-     values ($1, $2, $3, '["superadmin"]', true)
-     on conflict (email) do update
-       set password_hash = excluded.password_hash, roles = '["superadmin"]', disabled_at = null
-     returning id`,
-    [email.toLowerCase(), hash, fullName],
-  );
-  console.log(`superadmin ready: ${email} (${rows[0].id})`);
+  const [row] = await db
+    .insert(users)
+    .values({ email: email.toLowerCase(), passwordHash: hash, fullName, roles: ['superadmin'], emailVerified: true })
+    .onConflictDoUpdate({ target: users.email, set: { passwordHash: hash, roles: ['superadmin'], disabledAt: null } })
+    .returning({ id: users.id });
+  console.log(`superadmin ready: ${email} (${row.id})`);
 } finally {
   await client.end();
 }

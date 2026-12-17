@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { Permission } from '../common/permissions.js';
 
 export const users = pgTable('users', {
@@ -16,7 +16,10 @@ export const users = pgTable('users', {
   failedAttempts: integer('failed_attempts').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  // The users list sorts by newest first and pages deep: without this every page sorts the whole table.
+  index('users_created_at_idx').on(t.createdAt),
+]);
 
 /** Refresh tokens survive restarts and are shared between instances. `id` is SHA-256 of the token. */
 export const refreshTokens = pgTable(
@@ -110,7 +113,161 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A user's in-app inbox. Every notify() writes one row, whatever other channels deliver it. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    title: text().notNull(),
+    body: text().notNull().default(''),
+    /** A path inside the client (e.g. /orders/42) or an https URL. */
+    url: text(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)],
+);
+
+/** The Telegram chat a user linked. One chat per user, one user per chat. */
+export const telegramChats = pgTable('telegram_chats', {
+  userId: uuid('user_id').primaryKey().references(() => users.id),
+  chatId: text('chat_id').notNull().unique(),
+  linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One-time codes behind the t.me/<bot>?start=<code> link. Only the SHA-256 is stored, like reset tokens. */
+export const telegramLinkCodes = pgTable('telegram_link_codes', {
+  id: text().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+/** Browser push subscriptions (one per browser/device). */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    endpoint: text().notNull().unique(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+/** Keys for scripts and partner systems. Only the SHA-256 is stored; the full key is shown once at creation. */
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    name: text().notNull(),
+    /** The public id inside the key (`bp_<keyId>_<secret>`). */
+    keyId: text('key_id').notNull().unique(),
+    hash: text().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('api_keys_user_idx').on(t.userId)],
+);
+
+/** Background work in Postgres: workers claim due rows with FOR UPDATE SKIP LOCKED, failures retry with backoff. Also the delivery log of webhooks. */
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    type: text().notNull(),
+    payload: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    /** pending -> running -> done | failed (after maxAttempts). */
+    status: text().notNull().default('pending'),
+    attempts: integer().notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(5),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('jobs_due_idx').on(t.status, t.runAt)],
+);
+
+/** Outgoing webhooks: each active endpoint subscribed to an event gets a signed POST. */
+export const webhooks = pgTable('webhooks', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  url: text().notNull(),
+  /** HMAC key for X-Webhook-Signature, sealed with AES-256-GCM (see webhooks.service.ts). */
+  secret: text().notNull(),
+  events: jsonb().$type<string[]>().notNull().default([]),
+  active: boolean().notNull().default(true),
+  createdBy: uuid('created_by').references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Comments on any record: (entity, entityId) is the record, e.g. ('users', '<uuid>'). */
+export const comments = pgTable(
+  'comments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    entity: text().notNull(),
+    entityId: text('entity_id').notNull(),
+    authorId: uuid('author_id').notNull().references(() => users.id),
+    body: text().notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('comments_target_idx').on(t.entity, t.entityId, t.createdAt)],
+);
+
+/** Files attached to any record (the bytes live in `files`). */
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    entity: text().notNull(),
+    entityId: text('entity_id').notNull(),
+    fileId: uuid('file_id').notNull().references(() => files.id),
+    createdBy: uuid('created_by').notNull().references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('attachments_target_idx').on(t.entity, t.entityId)],
+);
+
+/** A user's named table view: search + sort + filters, per screen (`scope`). */
+export const savedFilters = pgTable(
+  'saved_filters',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    scope: text().notNull(),
+    name: text().notNull(),
+    query: jsonb().$type<{ search?: string; sort?: string; filters?: string }>().notNull(),
+    /** Visible to everyone who can open the screen. */
+    shared: boolean().notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('saved_filters_scope_idx').on(t.scope, t.userId)],
+);
+
+/** Two-factor (TOTP) state, behind the library's MfaStore contract. The secret is sealed with MFA_ENCRYPTION_KEY before it gets here. */
+export const mfaTotp = pgTable('mfa_totp', {
+  userId: uuid('user_id').primaryKey().references(() => users.id),
+  secret: text().notNull(),
+  confirmed: boolean().notNull().default(false),
+  pendingSecret: text('pending_secret'),
+  lastUsedStep: bigint('last_used_step', { mode: 'number' }),
+});
+
+export const mfaRecoveryCodes = pgTable('mfa_recovery_codes', { userId: uuid('user_id').notNull().references(() => users.id), hash: text().notNull() }, (t) => [primaryKey({ columns: [t.userId, t.hash] })]);
+
+export const mfaFailures = pgTable('mfa_failures', { id: uuid().primaryKey().defaultRandom(), userId: uuid('user_id').notNull().references(() => users.id), at: bigint({ mode: 'number' }).notNull() }, (t) => [index('mfa_failures_user_idx').on(t.userId, t.at)]);
+
 export type User = typeof users.$inferSelect;
+export type NotificationRecord = typeof notifications.$inferSelect;
 export type FileRecord = typeof files.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type AuditEntry = typeof auditLog.$inferInsert;

@@ -1,4 +1,6 @@
 import { Logger, StandardSchemaValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from './config/env.js';
 import { randomUUID } from 'node:crypto';
 import { requestContext, type RequestContext } from './common/request-context.js';
 import type { NestNodeApplication } from '@nestjs/platform-node';
@@ -8,13 +10,16 @@ import { z } from 'zod';
 
 /** Everything main.ts and the e2e tests must share, so tests exercise the real pipeline. */
 export function configureApp(app: NestNodeApplication) {
-  // Swagger UI needs inline scripts/styles, so script-src is relaxed for the whole app.
+  const env = app.get(ConfigService<Env, true>);
+  const swagger = env.get('SWAGGER', { infer: true }) ?? env.get('NODE_ENV', { infer: true }) !== 'production';
+
+  // Swagger UI needs inline scripts, so script-src is relaxed only while it is served. Without it the API gets helmet's strict defaults.
   app.use(
-    helmet({
-      contentSecurityPolicy: {
-        directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), 'script-src': ["'self'", "'unsafe-inline'"] },
-      },
-    }),
+    helmet(
+      swagger
+        ? { contentSecurityPolicy: { directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), 'script-src': ["'self'", "'unsafe-inline'"] } } }
+        : undefined,
+    ),
   );
 
   app.setGlobalPrefix('api');
@@ -46,10 +51,14 @@ export function configureApp(app: NestNodeApplication) {
   // Validates only params that declare a schema, so global binding is safe.
   app.useGlobalPipes(new StandardSchemaValidationPipe());
 
+  // Production refuses to boot without CORS_ORIGINS (see config/env.ts), so `true` (any origin) is a development convenience only.
+  const origins = env.get('CORS_ORIGINS', { infer: true });
   app.enableCors({
-    origin: process.env.CORS_ORIGINS?.split(',') ?? true,
+    origin: origins ? origins.split(',').map((o) => o.trim()) : true,
     credentials: true,
   });
+
+  if (!swagger) return;
 
   // The client's typed SDK is generated from this document — see ClientApp/orval.config.ts
   const doc = SwaggerModule.createDocument(

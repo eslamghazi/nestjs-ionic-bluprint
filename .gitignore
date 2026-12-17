@@ -13,3 +13,4 @@ coverage
 # Capacitor native projects are generated: `npx cap add android|ios`
 ClientApp/android
 ClientApp/ios
+server/perf/last-run.json

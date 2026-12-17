@@ -19,15 +19,35 @@ services:
     depends_on: { db: { condition: service_healthy } }
     profiles: [tools]
 
+  # Scheduled pg_dump: one compressed dump per BACKUP_EVERY_HOURS in the `backups` volume, old ones pruned.
+  # Copy that volume off the host too (a backup on the same disk dies with it). Restore: see scripts/backup.mjs.
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    working_dir: /app
+    volumes: [./server/scripts:/app/scripts:ro, backups:/backups]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/app
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+    command: ["sh", "-c", "apt-get update -qq && apt-get install -y -qq nodejs >/dev/null && node scripts/backup.mjs --loop"]
+    depends_on: { db: { condition: service_healthy } }
+
   server:
     build: ./server
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/app
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (32+ bytes)}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # NODE_ENV=production (Dockerfile) makes these mandatory: the server will not start without them.
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env (https://your-app-origin)}
+      JWT_ISSUER: ${JWT_ISSUER:?set JWT_ISSUER in .env (your API origin)}
+      APP_URL: ${APP_URL:?set APP_URL in .env (https://your-app-origin)}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     ports: ["3000:3000"]
     depends_on: { db: { condition: service_healthy } }
 
 volumes:
   pgdata:
+  backups:

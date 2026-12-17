@@ -1,16 +1,17 @@
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { Navigate, Route } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Route, useLocation } from 'react-router-dom';
 
 import './i18n';
 import RequireAuth from './auth/RequireAuth';
 import { RequirePermission, ROUTE_PERMISSIONS } from './auth/permissions';
 import { useRouteTitle } from './pageTitle';
+import { useUpdateSafePointOnNavigate } from './pwa';
 import { persistOptions, queryClient } from './queryClient';
-import Home from './pages/Home';
 import { ErrorBoundary, NotFoundPage } from './pages/ErrorPages';
-import Login from './pages/Login';
+import { UpdateOverlay } from './components/UpdateOverlay';
 
 /* Core CSS required for Ionic components to work properly */
 import '@ionic/react/css/core.css';
@@ -44,11 +45,17 @@ import './theme/tailwind.css';
 import './theme/theme';
 import './ui/swal.css';
 
+// One chunk per page: the landing page doesn't download the signed-in app, and vice versa.
+const Home = lazy(() => import('./pages/Home'));
+const Landing = lazy(() => import('./pages/Landing'));
+const Login = lazy(() => import('./pages/Login'));
+
 setupIonicReact();
 
 /** Lives inside the router so it can see the location. */
 const RouteTitle = () => {
   useRouteTitle();
+  useUpdateSafePointOnNavigate(useLocation().pathname);
   return null;
 };
 
@@ -58,6 +65,8 @@ const App: React.FC = () => (
       <IonApp>
         <IonReactRouter>
           <RouteTitle />
+          <UpdateOverlay />
+          <Suspense fallback={null}>
           <IonRouterOutlet>
             <Route path="/login" element={<Login />} />
             <Route
@@ -70,9 +79,10 @@ const App: React.FC = () => (
                 </RequireAuth>
               }
             />
-            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route path="/" element={<Landing />} />
             <Route path="*" element={<NotFoundPage />} />
           </IonRouterOutlet>
+          </Suspense>
         </IonReactRouter>
       </IonApp>
     </PersistQueryClientProvider>

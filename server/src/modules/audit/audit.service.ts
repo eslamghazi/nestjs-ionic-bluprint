@@ -1,9 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { inTransaction } from '../../common/unit-of-work.js';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { currentRequest } from '../../common/request-context.js';
 import { auditLog, users } from '../../db/schema.js';
+import { WebhooksService } from '../platform/webhooks.service.js';
 
 /** What a caller says. Who, from where and in which request are filled in from the request context. */
 export interface AuditInput {
@@ -25,12 +27,15 @@ export interface AuditInput {
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
 
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(
+    @InjectDrizzle() private readonly db: NodePgDatabase,
+    // Every audited action is also a webhook event (`user.created`, `file.uploaded`, ...): ids and labels only, never before/after values.
+    @Optional() private readonly webhooks?: WebhooksService,
+  ) {}
 
   /**
-   * Never throws: a failed audit write must not turn a successful action into an error,
-   * but it is logged loudly. shortcut: best-effort, not transactional with the action —
-   * move to @nestjs/outbox if an action must not happen without its audit row.
+   * Outside a UnitOfWork it never throws: a failed audit write must not turn a successful action into an error,
+   * but it is logged loudly. Inside `UnitOfWork.run` it is part of the transaction: it throws, and the action rolls back with it.
    */
   async log(entry: AuditInput): Promise<void> {
     try {
@@ -62,7 +67,11 @@ export class AuditService {
         userAgent: typeof ua === 'string' ? ua.slice(0, 200) : null,
         requestId: ctx?.id ?? null,
       });
+      const event = this.webhooks?.emit(entry.action, { entity: entry.entity, entityId: entry.entityId ?? null, label, actorId });
+      if (inTransaction()) await event; // queued inside the transaction, so a rollback drops the event too
+      else void event;
     } catch (err) {
+      if (inTransaction()) throw err; // a swallowed failure would leave the transaction aborted and the action half-recorded
       this.logger.error(`audit write failed for ${entry.action}`, err instanceof Error ? err.stack : err);
     }
   }

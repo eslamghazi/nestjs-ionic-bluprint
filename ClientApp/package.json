@@ -41,7 +41,8 @@
     "react-router": "^6.30.0",
     "react-router-dom": "^6.30.0",
     "sweetalert2": "^11.26.26",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "^7.4.1",
+    "yet-another-react-lightbox": "^3.33.2"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",

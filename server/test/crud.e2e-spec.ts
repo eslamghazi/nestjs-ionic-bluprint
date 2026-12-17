@@ -1,10 +1,10 @@
 import { Controller, Injectable, Module } from '@nestjs/common';
 import { TokenService } from '@nestjs/authentication';
 import { Policy, type PolicyBefore } from '@nestjs/authorization';
-import { InjectDrizzle } from '@nestjs/drizzle';
+import { getDrizzleToken, InjectDrizzle } from '@nestjs/drizzle';
 import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
 import { Test } from '@nestjs/testing';
-import { pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import ExcelJS from 'exceljs';
 import { deflateRawSync } from 'node:zlib';
@@ -28,6 +28,7 @@ const widgets = pgTable('widgets', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   ownerId: uuid('owner_id'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
 
 @Policy()
@@ -76,6 +77,7 @@ class WidgetsController extends createCrudController({
   route: 'widgets',
   policy: WidgetPolicy,
   createSchema,
+  softDelete: true,
   updateSchema: createSchema.partial(),
   responseSchema: z.object({ id: z.string(), name: z.string(), ownerId: z.string().nullable() }),
   import: { id: 'widgets', version: 1, title: { ar: 'عناصر', en: 'Widgets' }, uniqueBy: 'name', fields: [{ key: 'name', header: { ar: 'الاسم', en: 'Name' }, required: true }] },
@@ -108,7 +110,7 @@ describe('createCrudController + /bulk', () => {
 
   beforeAll(async () => {
     pg = await startPg(5603);
-    await pg.db.exec('create table widgets (id uuid primary key default gen_random_uuid(), name text not null, owner_id uuid)');
+    await pg.db.exec('create table widgets (id uuid primary key default gen_random_uuid(), name text not null, owner_id uuid, deleted_at timestamptz)');
     Object.assign(process.env, {
       NODE_ENV: 'test',
       DATABASE_URL: pg.url,
@@ -143,6 +145,33 @@ describe('createCrudController + /bulk', () => {
     expect(page.body.data.items.map((w: { name: string }) => w.name)).toEqual(['delta', 'charlie']);
     const found = await http.get('/api/widgets?search=alp').set('Authorization', auth.admin).expect(200);
     expect(found.body.data.items.map((w: { name: string }) => w.name)).toEqual(['alpha', 'alpine']);
+  });
+
+  it('unit of work: commits everything or nothing, joins nested runs, and rolls the audit row back with the action', async () => {
+    const { UnitOfWork } = await import('../src/common/unit-of-work.js');
+    const { AuditService } = await import('../src/modules/audit/audit.service.js');
+    const uow = app.get(UnitOfWork, { strict: false });
+    const audit = app.get(AuditService, { strict: false });
+    const db = app.get(getDrizzleToken(), { strict: false }) as NodePgDatabase;
+    const count = async (name: string) => (await pg.db.query('select 1 from widgets where name = $1', [name])).rows.length;
+    const audited = async (action: string) => (await pg.db.query('select 1 from audit_log where action = $1', [action])).rows.length;
+
+    await expect(
+      uow.run(async () => {
+        await db.insert(widgets).values({ name: 'uow-rolled-back' });
+        await audit.log({ action: 'uow.rolled_back', entity: 'widget' });
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    expect(await count('uow-rolled-back')).toBe(0);
+    expect(await audited('uow.rolled_back')).toBe(0);
+
+    await uow.run(async () => {
+      await db.insert(widgets).values({ name: 'uow-kept' });
+      await uow.run(async () => audit.log({ action: 'uow.kept', entity: 'widget' })); // nested: same transaction
+    });
+    expect(await count('uow-kept')).toBe(1);
+    expect(await audited('uow.kept')).toBe(1);
   });
 
   it('checks view/update/delete against the loaded record', async () => {
@@ -186,6 +215,24 @@ describe('createCrudController + /bulk', () => {
     await http.post('/api/widgets/bulk').set('Authorization', auth.admin).send({ items: tooMany }).expect(400);
   });
 
+  it('soft delete: hides the row, lists it in the trash, restores it, purges it only from the trash', async () => {
+    const mine = (await http.post('/api/widgets').set('Authorization', auth.admin).send({ name: 'soft-one', ownerId: ids.owner }).expect(201)).body.data.id;
+    await http.delete(`/api/widgets/${mine}`).set('Authorization', auth.owner).expect(204);
+    await http.get(`/api/widgets/${mine}`).set('Authorization', auth.owner).expect(404);
+    expect((await http.get('/api/widgets?search=soft-one').set('Authorization', auth.admin)).body.data.total).toBe(0);
+    expect((await http.get('/api/widgets/trash?search=soft-one').set('Authorization', auth.admin)).body.data.total).toBe(1);
+
+    await http.post(`/api/widgets/${mine}/restore`).set('Authorization', auth.other).expect(403); // not the owner
+    await http.post(`/api/widgets/${mine}/restore`).set('Authorization', auth.owner).expect(204);
+    await http.get(`/api/widgets/${mine}`).set('Authorization', auth.owner).expect(200);
+    await http.delete(`/api/widgets/${mine}/purge`).set('Authorization', auth.owner).expect(404); // purge needs it in the trash first
+
+    await http.delete(`/api/widgets/${mine}`).set('Authorization', auth.owner).expect(204);
+    await http.delete(`/api/widgets/${mine}/purge`).set('Authorization', auth.owner).expect(204);
+    const { rows } = await pg.db.query('select 1 from widgets where id = $1', [mine]);
+    expect(rows).toHaveLength(0);
+  });
+
   describe('import', () => {
     const binary = (r: { on: (e: string, cb: (c: Buffer) => void) => unknown }, cb: (e: Error | null, b: Buffer) => void) => {
       const chunks: Buffer[] = [];
@@ -223,6 +270,17 @@ describe('createCrudController + /bulk', () => {
       const ok = await upload('admin', await filled(['import-one', 'import-two'])).expect(201);
       expect(ok.body.data).toEqual({ created: 2 });
       expect(await total()).toBe(before + 2);
+    });
+
+    it('previews with ?dryRun=1: reports problems and the first rows, writes nothing', async () => {
+      const total = async () => (await http.get('/api/widgets').set('Authorization', auth.admin)).body.data.total;
+      const before = await total();
+      const bad = await upload('admin', await filled(['dry-a', 'x'])).query({ dryRun: '1' }).expect(201);
+      expect(bad.body.data).toMatchObject({ dryRun: true, ok: false, total: 2 });
+      expect(bad.body.data.issues).toHaveLength(1);
+      const good = await upload('admin', await filled(['dry-a', 'dry-b'])).query({ dryRun: '1' }).expect(201);
+      expect(good.body.data).toMatchObject({ ok: true, preview: [{ name: 'dry-a' }, { name: 'dry-b' }] });
+      expect(await total()).toBe(before);
     });
 
     it('refuses a zip bomb whatever sizes it claims, and a sheet that claims far more rows than allowed', async () => {

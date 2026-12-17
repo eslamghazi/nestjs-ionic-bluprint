@@ -1,0 +1,43 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+export interface Logo {
+  buffer: Buffer;
+  extension: 'png' | 'jpeg';
+  /** `data:` URL for HTML (the PDF header). */
+  dataUrl: string;
+}
+
+let cached: Promise<Logo | null> | undefined;
+
+/**
+ * The project's logo for printed files: `EXPORT_LOGO_PATH` (PNG or JPG), default `assets/logo.png` next to package.json.
+ * Raster only (PDF headers and Excel cannot embed SVG). A missing file just means no logo: an export must never fail for it.
+ */
+export function loadLogo(): Promise<Logo | null> {
+  cached ??= (async () => {
+    try {
+      const path = resolve(process.env.EXPORT_LOGO_PATH || 'assets/logo.png');
+      const buffer = await readFile(path);
+      const extension = /\.jpe?g$/i.test(path) ? 'jpeg' : 'png';
+      return { buffer, extension, dataUrl: `data:image/${extension};base64,${buffer.toString('base64')}` };
+    } catch {
+      return null;
+    }
+  })();
+  return cached;
+}
+
+/** Who built the system: printed under the project footer on every exported file, and shown in the app's footer. */
+export const MAKER_CREDIT = {
+  ar: 'صُنع بواسطة م. إسلام جمال غازي · مشغل بواسطة CalaixAI',
+  en: 'Built by Eng. Eslam Gamal Ghazi · Powered by CalaixAI',
+} as const;
+
+let mark: Promise<string | null> | undefined;
+
+/** The maker's wordmark (dark lettering, for white paper) as a `data:` URL, or null if the file is missing (an export never fails for it). */
+export function loadMark(): Promise<string | null> {
+  mark ??= readFile(resolve('assets/brand/calaix-wordmark-light.svg')).then((b) => `data:image/svg+xml;base64,${b.toString('base64')}`, () => null);
+  return mark;
+}

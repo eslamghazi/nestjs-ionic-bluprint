@@ -1,3 +1,4 @@
+import { UnitOfWork } from '../../common/unit-of-work.js';
 import { BadRequestException, Injectable, Logger, type OnModuleInit, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -8,6 +9,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import type { ListQuery } from '../../common/crud/paginate.js';
 import type { Env } from '../../config/env.js';
 import { BaseService } from '../../common/crud/base.service.js';
 import { files, type FileRecord } from '../../db/schema.js';
@@ -23,7 +25,7 @@ import { FilesRepository } from './files.repository.js';
 export class FilesService extends BaseService<typeof files, FilesRepository> implements OnModuleInit {
   private readonly root: string;
 
-  constructor(repo: FilesRepository, config: ConfigService<Env, true>) {
+  constructor(repo: FilesRepository, config: ConfigService<Env, true>, private readonly uow: UnitOfWork) {
     super(repo, 'File');
     this.root = resolve(config.get('STORAGE_ROOT', { infer: true }));
   }
@@ -40,7 +42,7 @@ export class FilesService extends BaseService<typeof files, FilesRepository> imp
     return abs;
   }
 
-  async save(opts: { category: FileCategory; ownerId: string; name: string; mime: string; length?: number; body: Readable }) {
+  async save(opts: { category: FileCategory; ownerId: string; name: string; mime: string; length?: number; body: Readable; onSaved?: (row: FileRecord) => Promise<void> }) {
     const rules = FILE_CATEGORIES[opts.category];
     const mime = opts.mime.split(';')[0].trim().toLowerCase();
     if (!(rules.mimes as readonly string[]).includes(mime)) {
@@ -74,13 +76,18 @@ export class FilesService extends BaseService<typeof files, FilesRepository> imp
       if (mime.startsWith('text/') ? detected : detected?.mime !== mime) {
         throw new UnsupportedMediaTypeException('The file content does not match its declared type');
       }
-      return await this.repo.create({
-        category: opts.category,
-        originalName: opts.name.slice(0, 255),
-        path: rel.split(sep).join('/'),
-        mime,
-        size,
-        ownerId: opts.ownerId,
+      // Row and `onSaved` (the audit entry) commit together; if either fails the catch below also deletes the bytes.
+      return await this.uow.run(async () => {
+        const row = await this.repo.create({
+          category: opts.category,
+          originalName: opts.name.slice(0, 255),
+          path: rel.split(sep).join('/'),
+          mime,
+          size,
+          ownerId: opts.ownerId,
+        });
+        await opts.onSaved?.(row);
+        return row;
       });
     } catch (err) {
       await rm(abs, { force: true });
@@ -112,12 +119,20 @@ export class FilesService extends BaseService<typeof files, FilesRepository> imp
     return removed;
   }
 
+  listFor(q: ListQuery, ownerId?: string) {
+    return this.repo.listFor(q, ownerId);
+  }
+
   open(file: FileRecord) {
     return createReadStream(this.absolute(file.path));
   }
 
-  async removeWithData(file: FileRecord) {
-    await this.remove(file.id);
+  /** Row and `onRemoved` (the audit entry) go together; the bytes are deleted only after that committed, since a file cannot be un-deleted. */
+  async removeWithData(file: FileRecord, onRemoved?: () => Promise<void>) {
+    await this.uow.run(async () => {
+      await this.remove(file.id);
+      await onRemoved?.();
+    });
     await rm(this.absolute(file.path), { force: true });
   }
 }

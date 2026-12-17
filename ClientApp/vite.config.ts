@@ -6,21 +6,28 @@ import { defineConfig } from 'vitest/config';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Changes on every build: persisted query data from an older version is discarded instead of read with a newer shape.
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(process.env.VITE_APP_VERSION ?? String(Date.now())) },
   plugins: [
     react(),
     tailwindcss(),
     legacy(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt' only so src/pwa.ts can show the updating screen first; it applies every update itself, without asking.
+      registerType: 'prompt',
       // Icons come from `npm run pwa:icons` (generated from public/icon.svg).
-      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
+        // Placeholder identity: set the real name once (also in src/locales app.name and index.html).
+        id: '/',
         name: 'App',
         short_name: 'App',
+        description: 'App',
         lang: 'ar',
         dir: 'auto',
         start_url: '/',
+        scope: '/',
         display: 'standalone',
+        orientation: 'portrait',
         theme_color: '#ffffff',
         background_color: '#ffffff',
         icons: [
@@ -33,12 +40,31 @@ export default defineConfig({
       workbox: {
         // App shell only. The API is never cached by the service worker: stale auth/data is worse than offline.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api/, /^\/fonts\//],
+        // Icons and images too, or the installed app is missing its logo offline. Fonts (large) are fetched on demand.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // Web-push handlers (push + notificationclick) live in their own file, merged into the generated worker.
+        importScripts: ['push-sw.js'],
         globIgnores: ['**/*-legacy-*.js'],
         cleanupOutdatedCaches: true,
+        clientsClaim: true,
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries change rarely, app code often: separate files keep the vendor bytes cached across releases.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-ionic', test: /node_modules[\\/](@ionic|ionicons|@stencil)[\\/]/ },
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'vendor-data', test: /node_modules[\\/](@tanstack|i18next|react-i18next|zod)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     // The default `forks` pool timed out starting workers on Windows; threads start fine.
     pool: 'threads',

@@ -449,6 +449,8 @@ export const UsersControllerSetPrivilegesBodyGrantItem = {
   settingsmanage: 'settings.manage',
   auditview: 'audit.view',
   auditexport: 'audit.export',
+  webhooksmanage: 'webhooks.manage',
+  commentsmoderate: 'comments.moderate',
   pagedashboard: 'page.dashboard',
   pageusers: 'page.users',
   pagesettings: 'page.settings',
@@ -471,6 +473,8 @@ export const UsersControllerSetPrivilegesBodyDenyItem = {
   settingsmanage: 'settings.manage',
   auditview: 'audit.view',
   auditexport: 'audit.export',
+  webhooksmanage: 'webhooks.manage',
+  commentsmoderate: 'comments.moderate',
   pagedashboard: 'page.dashboard',
   pageusers: 'page.users',
   pagesettings: 'page.settings',
@@ -525,6 +529,11 @@ export type TokensControllerIssueBody = {
      * @maxLength 200
      */
   password: string;
+  /**
+     * @minLength 6
+     * @maxLength 20
+     */
+  code?: string;
 };
 
 export type TokensControllerIssue200 = {
@@ -586,6 +595,27 @@ export type TokensControllerChangePasswordBody = {
   newPassword: string;
 };
 
+export type MfaControllerDisableBody = {
+  /**
+     * @minLength 6
+     * @maxLength 20
+     */
+  code: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  password: string;
+};
+
+export type MfaControllerConfirmBody = {
+  /**
+     * @minLength 6
+     * @maxLength 20
+     */
+  code: string;
+};
+
 export type HealthControllerCheck200Status = typeof HealthControllerCheck200Status[keyof typeof HealthControllerCheck200Status];
 
 
@@ -614,6 +644,42 @@ export type HealthControllerCheck503 = TerminusHealthCheckResult & {
   details?: unknown;
 };
 
+export type FilesControllerListParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+};
+
+export type FilesControllerList200ItemsItem = {
+  id: string;
+  category: string;
+  originalName: string;
+  mime: string;
+  size: number;
+  createdAt: string;
+};
+
+export type FilesControllerList200 = {
+  items: FilesControllerList200ItemsItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
 export type FilesControllerUploadParams = {
   /**
    * @minLength 1
@@ -640,6 +706,18 @@ export type FilesControllerMeta200 = {
   createdAt: string;
 };
 
+export type FilesControllerDownloadParams = {
+  download?: FilesControllerDownloadDownload;
+};
+
+export type FilesControllerDownloadDownload = typeof FilesControllerDownloadDownload[keyof typeof FilesControllerDownloadDownload];
+
+
+export const FilesControllerDownloadDownload = {
+  NUMBER_1: '1',
+  true: 'true',
+} as const;
+
 export type SettingsControllerPublicOnly200 = {[key: string]: unknown};
 
 export type SettingsControllerList200 = {[key: string]: unknown};
@@ -650,6 +728,272 @@ export type SettingsControllerSetBody = {
 
 export type SettingsControllerSet200 = {
   value: unknown;
+};
+
+export type NotificationsControllerListParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+  unread?: NotificationsControllerListUnread;
+};
+
+export type NotificationsControllerListUnread = typeof NotificationsControllerListUnread[keyof typeof NotificationsControllerListUnread];
+
+
+export const NotificationsControllerListUnread = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export type NotificationsControllerList200ItemsItem = {
+  id: string;
+  title: string;
+  body: string;
+  /** @nullable */
+  url: string | null;
+  read: boolean;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+};
+
+export type NotificationsControllerList200 = {
+  items: NotificationsControllerList200ItemsItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
+export type NotificationsControllerUnreadCount200 = {
+  count: number;
+};
+
+export type NotificationsControllerChannels200Telegram = {
+  enabled: boolean;
+  linked: boolean;
+};
+
+export type NotificationsControllerChannels200Push = {
+  enabled: boolean;
+  /** @nullable */
+  publicKey: string | null;
+  subscriptions: number;
+};
+
+export type NotificationsControllerChannels200 = {
+  telegram: NotificationsControllerChannels200Telegram;
+  push: NotificationsControllerChannels200Push;
+};
+
+export type NotificationsControllerTelegramLink201 = {
+  url: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  expiresAt: string;
+};
+
+export type NotificationsControllerPushSubscribeBodyKeys = {
+  /**
+     * @minLength 1
+     * @maxLength 256
+     */
+  p256dh: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  auth: string;
+};
+
+export type NotificationsControllerPushSubscribeBody = {
+  /** @maxLength 2048 */
+  endpoint: string;
+  keys: NotificationsControllerPushSubscribeBodyKeys;
+};
+
+export type NotificationsControllerPushUnsubscribeBody = {
+  /** @maxLength 2048 */
+  endpoint: string;
+};
+
+export type WebhooksControllerCreateBody = {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /** @maxLength 2000 */
+  url: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 100
+     * @items.pattern ^(\*|[a-z0-9_.-]+)$
+     */
+  events: string[];
+};
+
+export type WebhooksControllerJobsListParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+};
+
+export type WebhooksControllerUpdateBody = {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name?: string;
+  /** @maxLength 2000 */
+  url?: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 100
+     * @items.pattern ^(\*|[a-z0-9_.-]+)$
+     */
+  events?: string[];
+  active?: boolean;
+};
+
+export type ApiKeysControllerCreateBody = {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 730
+     */
+  expiresInDays?: number;
+};
+
+export type CommentsControllerListParams = {
+  /**
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+  /** @pattern ^[a-z][a-z0-9_-]{0,40}$ */
+  entity: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  entityId: string;
+};
+
+export type CommentsControllerCreateBody = {
+  /** @pattern ^[a-z][a-z0-9_-]{0,40}$ */
+  entity: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  entityId: string;
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
+  body: string;
+  /** @maxLength 500 */
+  url?: string;
+};
+
+export type CommentsControllerEditBody = {
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
+  body: string;
+};
+
+export type CommentsControllerAttachmentsParams = {
+  /** @pattern ^[a-z][a-z0-9_-]{0,40}$ */
+  entity: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  entityId: string;
+};
+
+export type CommentsControllerAttachBody = {
+  /** @pattern ^[a-z][a-z0-9_-]{0,40}$ */
+  entity: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  entityId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  fileId: string;
+};
+
+export type SavedFiltersControllerListParams = {
+  /** @pattern ^[a-z][a-z0-9_.-]{0,60}$ */
+  scope: string;
+};
+
+export type SavedFiltersControllerCreateBodyQuery = {
+  /** @maxLength 200 */
+  search?: string;
+  /** @maxLength 200 */
+  sort?: string;
+  /** @maxLength 2000 */
+  filters?: string;
+};
+
+export type SavedFiltersControllerCreateBody = {
+  /** @pattern ^[a-z][a-z0-9_.-]{0,60}$ */
+  scope: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  query: SavedFiltersControllerCreateBodyQuery;
+  shared?: boolean;
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -2383,6 +2727,398 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getTokensControllerChangePasswordMutationOptions(options), queryClient);
     }
 
+export const getMfaControllerStatusUrl = () => {
+
+
+
+
+  return `/api/auth/mfa`
+}
+
+export const mfaControllerStatus = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getMfaControllerStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getMfaControllerStatusQueryKey = () => {
+    return [
+    `/api/auth/mfa`
+    ] as const;
+    }
+
+
+export const getMfaControllerStatusQueryOptions = <TData = Awaited<ReturnType<typeof mfaControllerStatus>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mfaControllerStatus>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMfaControllerStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof mfaControllerStatus>>> = ({ signal }) => mfaControllerStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof mfaControllerStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MfaControllerStatusQueryResult = NonNullable<Awaited<ReturnType<typeof mfaControllerStatus>>>
+export type MfaControllerStatusQueryError = unknown
+
+
+export function useMfaControllerStatus<TData = Awaited<ReturnType<typeof mfaControllerStatus>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof mfaControllerStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mfaControllerStatus>>,
+          TError,
+          Awaited<ReturnType<typeof mfaControllerStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMfaControllerStatus<TData = Awaited<ReturnType<typeof mfaControllerStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mfaControllerStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mfaControllerStatus>>,
+          TError,
+          Awaited<ReturnType<typeof mfaControllerStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMfaControllerStatus<TData = Awaited<ReturnType<typeof mfaControllerStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mfaControllerStatus>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMfaControllerStatus<TData = Awaited<ReturnType<typeof mfaControllerStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mfaControllerStatus>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMfaControllerStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMfaControllerDisableUrl = () => {
+
+
+
+
+  return `/api/auth/mfa`
+}
+
+export const mfaControllerDisable = async (mfaControllerDisableBody: MfaControllerDisableBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getMfaControllerDisableUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mfaControllerDisableBody)
+  }
+);}
+
+
+
+
+
+export const getMfaControllerDisableMutationKey = () => ['mfaControllerDisable'] as const;
+
+export const getMfaControllerDisableMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mfaControllerDisable>>, TError,MfaControllerDisableMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof mfaControllerDisable>>, TError,MfaControllerDisableMutationVariables, TContext> => {
+
+const mutationKey = getMfaControllerDisableMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mfaControllerDisable>>, MfaControllerDisableMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mfaControllerDisable(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MfaControllerDisableMutationResult = NonNullable<Awaited<ReturnType<typeof mfaControllerDisable>>>
+    export type MfaControllerDisableMutationBody = MfaControllerDisableBody
+    export type MfaControllerDisableMutationError = unknown
+    export type MfaControllerDisableMutationVariables = {data: MfaControllerDisableBody}
+
+    export const useMfaControllerDisable = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mfaControllerDisable>>, TError,MfaControllerDisableMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mfaControllerDisable>>,
+        TError,
+        MfaControllerDisableMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMfaControllerDisableMutationOptions(options), queryClient);
+    }
+
+export const getMfaControllerEnrollUrl = () => {
+
+
+
+
+  return `/api/auth/mfa/enroll`
+}
+
+export const mfaControllerEnroll = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getMfaControllerEnrollUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMfaControllerEnrollMutationKey = () => ['mfaControllerEnroll'] as const;
+
+export const getMfaControllerEnrollMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mfaControllerEnroll>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof mfaControllerEnroll>>, TError,void, TContext> => {
+
+const mutationKey = getMfaControllerEnrollMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mfaControllerEnroll>>, void> = () => {
+
+
+          return  mfaControllerEnroll(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MfaControllerEnrollMutationResult = NonNullable<Awaited<ReturnType<typeof mfaControllerEnroll>>>
+
+    export type MfaControllerEnrollMutationError = unknown
+
+
+    export const useMfaControllerEnroll = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mfaControllerEnroll>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mfaControllerEnroll>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMfaControllerEnrollMutationOptions(options), queryClient);
+    }
+
+export const getMfaControllerConfirmUrl = () => {
+
+
+
+
+  return `/api/auth/mfa/confirm`
+}
+
+export const mfaControllerConfirm = async (mfaControllerConfirmBody: MfaControllerConfirmBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getMfaControllerConfirmUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mfaControllerConfirmBody)
+  }
+);}
+
+
+
+
+
+export const getMfaControllerConfirmMutationKey = () => ['mfaControllerConfirm'] as const;
+
+export const getMfaControllerConfirmMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mfaControllerConfirm>>, TError,MfaControllerConfirmMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof mfaControllerConfirm>>, TError,MfaControllerConfirmMutationVariables, TContext> => {
+
+const mutationKey = getMfaControllerConfirmMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mfaControllerConfirm>>, MfaControllerConfirmMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mfaControllerConfirm(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MfaControllerConfirmMutationResult = NonNullable<Awaited<ReturnType<typeof mfaControllerConfirm>>>
+    export type MfaControllerConfirmMutationBody = MfaControllerConfirmBody
+    export type MfaControllerConfirmMutationError = unknown
+    export type MfaControllerConfirmMutationVariables = {data: MfaControllerConfirmBody}
+
+    export const useMfaControllerConfirm = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mfaControllerConfirm>>, TError,MfaControllerConfirmMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mfaControllerConfirm>>,
+        TError,
+        MfaControllerConfirmMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMfaControllerConfirmMutationOptions(options), queryClient);
+    }
+
+export const getHealthControllerLiveUrl = () => {
+
+
+
+
+  return `/api/health/live`
+}
+
+export const healthControllerLive = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getHealthControllerLiveUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getHealthControllerLiveQueryKey = () => {
+    return [
+    `/api/health/live`
+    ] as const;
+    }
+
+
+export const getHealthControllerLiveQueryOptions = <TData = Awaited<ReturnType<typeof healthControllerLive>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerLive>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getHealthControllerLiveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof healthControllerLive>>> = ({ signal }) => healthControllerLive({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthControllerLive>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type HealthControllerLiveQueryResult = NonNullable<Awaited<ReturnType<typeof healthControllerLive>>>
+export type HealthControllerLiveQueryError = unknown
+
+
+export function useHealthControllerLive<TData = Awaited<ReturnType<typeof healthControllerLive>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerLive>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthControllerLive>>,
+          TError,
+          Awaited<ReturnType<typeof healthControllerLive>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthControllerLive<TData = Awaited<ReturnType<typeof healthControllerLive>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerLive>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthControllerLive>>,
+          TError,
+          Awaited<ReturnType<typeof healthControllerLive>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthControllerLive<TData = Awaited<ReturnType<typeof healthControllerLive>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerLive>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthControllerLive<TData = Awaited<ReturnType<typeof healthControllerLive>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerLive>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getHealthControllerLiveQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getHealthControllerCheckUrl = () => {
 
 
@@ -2465,6 +3201,201 @@ export function useHealthControllerCheck<TData = Awaited<ReturnType<typeof healt
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthControllerCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getFilesControllerRulesUrl = () => {
+
+
+
+
+  return `/api/files/rules`
+}
+
+export const filesControllerRules = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getFilesControllerRulesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFilesControllerRulesQueryKey = () => {
+    return [
+    `/api/files/rules`
+    ] as const;
+    }
+
+
+export const getFilesControllerRulesQueryOptions = <TData = Awaited<ReturnType<typeof filesControllerRules>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerRules>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFilesControllerRulesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesControllerRules>>> = ({ signal }) => filesControllerRules({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof filesControllerRules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FilesControllerRulesQueryResult = NonNullable<Awaited<ReturnType<typeof filesControllerRules>>>
+export type FilesControllerRulesQueryError = unknown
+
+
+export function useFilesControllerRules<TData = Awaited<ReturnType<typeof filesControllerRules>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerRules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerRules>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerRules<TData = Awaited<ReturnType<typeof filesControllerRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerRules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerRules>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerRules<TData = Awaited<ReturnType<typeof filesControllerRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerRules>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerRules<TData = Awaited<ReturnType<typeof filesControllerRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerRules>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFilesControllerRulesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getFilesControllerListUrl = (params?: FilesControllerListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/files?${stringifiedParams}` : `/api/files`
+}
+
+export const filesControllerList = async (params?: FilesControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<FilesControllerList200> => {
+
+  return fetcher<FilesControllerList200>(getFilesControllerListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFilesControllerListQueryKey = (params?: FilesControllerListParams,) => {
+    return [
+    `/api/files`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFilesControllerListQueryOptions = <TData = Awaited<ReturnType<typeof filesControllerList>>, TError = unknown>(params?: FilesControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFilesControllerListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesControllerList>>> = ({ signal }) => filesControllerList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof filesControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FilesControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof filesControllerList>>>
+export type FilesControllerListQueryError = unknown
+
+
+export function useFilesControllerList<TData = Awaited<ReturnType<typeof filesControllerList>>, TError = unknown>(
+ params: undefined |  FilesControllerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerList<TData = Awaited<ReturnType<typeof filesControllerList>>, TError = unknown>(
+ params?: FilesControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof filesControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof filesControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerList<TData = Awaited<ReturnType<typeof filesControllerList>>, TError = unknown>(
+ params?: FilesControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFilesControllerList<TData = Awaited<ReturnType<typeof filesControllerList>>, TError = unknown>(
+ params?: FilesControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFilesControllerListQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -2648,17 +3579,26 @@ export function useFilesControllerMeta<TData = Awaited<ReturnType<typeof filesCo
 
 
 
-export const getFilesControllerDownloadUrl = (id: string,) => {
+export const getFilesControllerDownloadUrl = (id: string,
+    params?: FilesControllerDownloadParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/files/${id}`
+  return stringifiedParams.length > 0 ? `/api/files/${id}?${stringifiedParams}` : `/api/files/${id}`
 }
 
-export const filesControllerDownload = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+export const filesControllerDownload = async (id: string,
+    params?: FilesControllerDownloadParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
 
-  return fetcher<void>(getFilesControllerDownloadUrl(id),
+  return fetcher<void>(getFilesControllerDownloadUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -2671,23 +3611,25 @@ export const filesControllerDownload = async (id: string, options?: Parameters<t
 
 
 
-export const getFilesControllerDownloadQueryKey = (id: string,) => {
+export const getFilesControllerDownloadQueryKey = (id: string,
+    params?: FilesControllerDownloadParams,) => {
     return [
-    `/api/files/${id}`
+    `/api/files/${id}`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getFilesControllerDownloadQueryOptions = <TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+export const getFilesControllerDownloadQueryOptions = <TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(id: string,
+    params?: FilesControllerDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getFilesControllerDownloadQueryKey(id);
+  const queryKey =  queryOptions?.queryKey ?? getFilesControllerDownloadQueryKey(id,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesControllerDownload>>> = ({ signal }) => filesControllerDownload(id, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof filesControllerDownload>>> = ({ signal }) => filesControllerDownload(id,params, { signal, ...requestOptions });
 
 
 
@@ -2701,7 +3643,8 @@ export type FilesControllerDownloadQueryError = unknown
 
 
 export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>> & Pick<
+ id: string,
+    params: undefined |  FilesControllerDownloadParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof filesControllerDownload>>,
           TError,
@@ -2711,7 +3654,8 @@ export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof fil
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>> & Pick<
+ id: string,
+    params?: FilesControllerDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof filesControllerDownload>>,
           TError,
@@ -2721,15 +3665,17 @@ export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof fil
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ id: string,
+    params?: FilesControllerDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useFilesControllerDownload<TData = Awaited<ReturnType<typeof filesControllerDownload>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ id: string,
+    params?: FilesControllerDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof filesControllerDownload>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getFilesControllerDownloadQueryOptions(id,options)
+  const queryOptions = getFilesControllerDownloadQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -3065,4 +4011,2477 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSettingsControllerSetMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerListUrl = (params?: NotificationsControllerListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/notifications?${stringifiedParams}` : `/api/notifications`
+}
+
+export const notificationsControllerList = async (params?: NotificationsControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<NotificationsControllerList200> => {
+
+  return fetcher<NotificationsControllerList200>(getNotificationsControllerListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerListQueryKey = (params?: NotificationsControllerListParams,) => {
+    return [
+    `/api/notifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getNotificationsControllerListQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerList>>, TError = unknown>(params?: NotificationsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerList>>> = ({ signal }) => notificationsControllerList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerList>>>
+export type NotificationsControllerListQueryError = unknown
+
+
+export function useNotificationsControllerList<TData = Awaited<ReturnType<typeof notificationsControllerList>>, TError = unknown>(
+ params: undefined |  NotificationsControllerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerList<TData = Awaited<ReturnType<typeof notificationsControllerList>>, TError = unknown>(
+ params?: NotificationsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerList<TData = Awaited<ReturnType<typeof notificationsControllerList>>, TError = unknown>(
+ params?: NotificationsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerList<TData = Awaited<ReturnType<typeof notificationsControllerList>>, TError = unknown>(
+ params?: NotificationsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getNotificationsControllerStreamUrl = () => {
+
+
+
+
+  return `/api/notifications/stream`
+}
+
+export const notificationsControllerStream = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerStreamUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerStreamQueryKey = () => {
+    return [
+    `/api/notifications/stream`
+    ] as const;
+    }
+
+
+export const getNotificationsControllerStreamQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerStream>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerStream>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerStreamQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerStream>>> = ({ signal }) => notificationsControllerStream({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerStream>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerStreamQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerStream>>>
+export type NotificationsControllerStreamQueryError = unknown
+
+
+export function useNotificationsControllerStream<TData = Awaited<ReturnType<typeof notificationsControllerStream>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerStream>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerStream>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerStream>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerStream<TData = Awaited<ReturnType<typeof notificationsControllerStream>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerStream>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerStream>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerStream>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerStream<TData = Awaited<ReturnType<typeof notificationsControllerStream>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerStream>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerStream<TData = Awaited<ReturnType<typeof notificationsControllerStream>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerStream>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerStreamQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getNotificationsControllerUnreadCountUrl = () => {
+
+
+
+
+  return `/api/notifications/unread-count`
+}
+
+export const notificationsControllerUnreadCount = async ( options?: Parameters<typeof fetcher>[1]): Promise<NotificationsControllerUnreadCount200> => {
+
+  return fetcher<NotificationsControllerUnreadCount200>(getNotificationsControllerUnreadCountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerUnreadCountQueryKey = () => {
+    return [
+    `/api/notifications/unread-count`
+    ] as const;
+    }
+
+
+export const getNotificationsControllerUnreadCountQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerUnreadCountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>> = ({ signal }) => notificationsControllerUnreadCount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerUnreadCountQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>>
+export type NotificationsControllerUnreadCountQueryError = unknown
+
+
+export function useNotificationsControllerUnreadCount<TData = Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerUnreadCount>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerUnreadCount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerUnreadCount<TData = Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerUnreadCount>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerUnreadCount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerUnreadCount<TData = Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerUnreadCount<TData = Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerUnreadCount>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerUnreadCountQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getNotificationsControllerReadAllUrl = () => {
+
+
+
+
+  return `/api/notifications/read-all`
+}
+
+export const notificationsControllerReadAll = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerReadAllUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerReadAllMutationKey = () => ['notificationsControllerReadAll'] as const;
+
+export const getNotificationsControllerReadAllMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerReadAll>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerReadAll>>, TError,void, TContext> => {
+
+const mutationKey = getNotificationsControllerReadAllMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerReadAll>>, void> = () => {
+
+
+          return  notificationsControllerReadAll(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerReadAllMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerReadAll>>>
+
+    export type NotificationsControllerReadAllMutationError = unknown
+
+
+    export const useNotificationsControllerReadAll = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerReadAll>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerReadAll>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerReadAllMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerChannelsUrl = () => {
+
+
+
+
+  return `/api/notifications/channels`
+}
+
+export const notificationsControllerChannels = async ( options?: Parameters<typeof fetcher>[1]): Promise<NotificationsControllerChannels200> => {
+
+  return fetcher<NotificationsControllerChannels200>(getNotificationsControllerChannelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerChannelsQueryKey = () => {
+    return [
+    `/api/notifications/channels`
+    ] as const;
+    }
+
+
+export const getNotificationsControllerChannelsQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerChannels>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerChannels>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerChannelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerChannels>>> = ({ signal }) => notificationsControllerChannels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerChannels>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerChannelsQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerChannels>>>
+export type NotificationsControllerChannelsQueryError = unknown
+
+
+export function useNotificationsControllerChannels<TData = Awaited<ReturnType<typeof notificationsControllerChannels>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerChannels>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerChannels>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerChannels>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerChannels<TData = Awaited<ReturnType<typeof notificationsControllerChannels>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerChannels>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerChannels>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerChannels>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerChannels<TData = Awaited<ReturnType<typeof notificationsControllerChannels>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerChannels>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerChannels<TData = Awaited<ReturnType<typeof notificationsControllerChannels>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerChannels>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerChannelsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getNotificationsControllerTelegramLinkUrl = () => {
+
+
+
+
+  return `/api/notifications/telegram/link`
+}
+
+export const notificationsControllerTelegramLink = async ( options?: Parameters<typeof fetcher>[1]): Promise<NotificationsControllerTelegramLink201> => {
+
+  return fetcher<NotificationsControllerTelegramLink201>(getNotificationsControllerTelegramLinkUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerTelegramLinkMutationKey = () => ['notificationsControllerTelegramLink'] as const;
+
+export const getNotificationsControllerTelegramLinkMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTelegramLink>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTelegramLink>>, TError,void, TContext> => {
+
+const mutationKey = getNotificationsControllerTelegramLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerTelegramLink>>, void> = () => {
+
+
+          return  notificationsControllerTelegramLink(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerTelegramLinkMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerTelegramLink>>>
+
+    export type NotificationsControllerTelegramLinkMutationError = unknown
+
+
+    export const useNotificationsControllerTelegramLink = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTelegramLink>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerTelegramLink>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerTelegramLinkMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerTelegramUnlinkUrl = () => {
+
+
+
+
+  return `/api/notifications/telegram`
+}
+
+export const notificationsControllerTelegramUnlink = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerTelegramUnlinkUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerTelegramUnlinkMutationKey = () => ['notificationsControllerTelegramUnlink'] as const;
+
+export const getNotificationsControllerTelegramUnlinkMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTelegramUnlink>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTelegramUnlink>>, TError,void, TContext> => {
+
+const mutationKey = getNotificationsControllerTelegramUnlinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerTelegramUnlink>>, void> = () => {
+
+
+          return  notificationsControllerTelegramUnlink(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerTelegramUnlinkMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerTelegramUnlink>>>
+
+    export type NotificationsControllerTelegramUnlinkMutationError = unknown
+
+
+    export const useNotificationsControllerTelegramUnlink = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTelegramUnlink>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerTelegramUnlink>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerTelegramUnlinkMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerPushSubscribeUrl = () => {
+
+
+
+
+  return `/api/notifications/push/subscribe`
+}
+
+export const notificationsControllerPushSubscribe = async (notificationsControllerPushSubscribeBody: NotificationsControllerPushSubscribeBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerPushSubscribeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(notificationsControllerPushSubscribeBody)
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerPushSubscribeMutationKey = () => ['notificationsControllerPushSubscribe'] as const;
+
+export const getNotificationsControllerPushSubscribeMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerPushSubscribe>>, TError,NotificationsControllerPushSubscribeMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerPushSubscribe>>, TError,NotificationsControllerPushSubscribeMutationVariables, TContext> => {
+
+const mutationKey = getNotificationsControllerPushSubscribeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerPushSubscribe>>, NotificationsControllerPushSubscribeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  notificationsControllerPushSubscribe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerPushSubscribeMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerPushSubscribe>>>
+    export type NotificationsControllerPushSubscribeMutationBody = NotificationsControllerPushSubscribeBody
+    export type NotificationsControllerPushSubscribeMutationError = unknown
+    export type NotificationsControllerPushSubscribeMutationVariables = {data: NotificationsControllerPushSubscribeBody}
+
+    export const useNotificationsControllerPushSubscribe = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerPushSubscribe>>, TError,NotificationsControllerPushSubscribeMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerPushSubscribe>>,
+        TError,
+        NotificationsControllerPushSubscribeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerPushSubscribeMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerPushUnsubscribeUrl = () => {
+
+
+
+
+  return `/api/notifications/push`
+}
+
+export const notificationsControllerPushUnsubscribe = async (notificationsControllerPushUnsubscribeBody: NotificationsControllerPushUnsubscribeBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerPushUnsubscribeUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(notificationsControllerPushUnsubscribeBody)
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerPushUnsubscribeMutationKey = () => ['notificationsControllerPushUnsubscribe'] as const;
+
+export const getNotificationsControllerPushUnsubscribeMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerPushUnsubscribe>>, TError,NotificationsControllerPushUnsubscribeMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerPushUnsubscribe>>, TError,NotificationsControllerPushUnsubscribeMutationVariables, TContext> => {
+
+const mutationKey = getNotificationsControllerPushUnsubscribeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerPushUnsubscribe>>, NotificationsControllerPushUnsubscribeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  notificationsControllerPushUnsubscribe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerPushUnsubscribeMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerPushUnsubscribe>>>
+    export type NotificationsControllerPushUnsubscribeMutationBody = NotificationsControllerPushUnsubscribeBody
+    export type NotificationsControllerPushUnsubscribeMutationError = unknown
+    export type NotificationsControllerPushUnsubscribeMutationVariables = {data: NotificationsControllerPushUnsubscribeBody}
+
+    export const useNotificationsControllerPushUnsubscribe = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerPushUnsubscribe>>, TError,NotificationsControllerPushUnsubscribeMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerPushUnsubscribe>>,
+        TError,
+        NotificationsControllerPushUnsubscribeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerPushUnsubscribeMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerTestUrl = () => {
+
+
+
+
+  return `/api/notifications/test`
+}
+
+export const notificationsControllerTest = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerTestUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerTestMutationKey = () => ['notificationsControllerTest'] as const;
+
+export const getNotificationsControllerTestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTest>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTest>>, TError,void, TContext> => {
+
+const mutationKey = getNotificationsControllerTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerTest>>, void> = () => {
+
+
+          return  notificationsControllerTest(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerTestMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerTest>>>
+
+    export type NotificationsControllerTestMutationError = unknown
+
+
+    export const useNotificationsControllerTest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerTest>>, TError,void, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerTest>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerTestMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/notifications/${id}/read`
+}
+
+export const notificationsControllerRead = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerReadUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerReadMutationKey = () => ['notificationsControllerRead'] as const;
+
+export const getNotificationsControllerReadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerRead>>, TError,NotificationsControllerReadMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerRead>>, TError,NotificationsControllerReadMutationVariables, TContext> => {
+
+const mutationKey = getNotificationsControllerReadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerRead>>, NotificationsControllerReadMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  notificationsControllerRead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerReadMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerRead>>>
+
+    export type NotificationsControllerReadMutationError = unknown
+    export type NotificationsControllerReadMutationVariables = {id: string}
+
+    export const useNotificationsControllerRead = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerRead>>, TError,NotificationsControllerReadMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerRead>>,
+        TError,
+        NotificationsControllerReadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerReadMutationOptions(options), queryClient);
+    }
+
+export const getNotificationsControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/api/notifications/${id}`
+}
+
+export const notificationsControllerRemove = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getNotificationsControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsControllerRemoveMutationKey = () => ['notificationsControllerRemove'] as const;
+
+export const getNotificationsControllerRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerRemove>>, TError,NotificationsControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerRemove>>, TError,NotificationsControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getNotificationsControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerRemove>>, NotificationsControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  notificationsControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerRemove>>>
+
+    export type NotificationsControllerRemoveMutationError = unknown
+    export type NotificationsControllerRemoveMutationVariables = {id: string}
+
+    export const useNotificationsControllerRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerRemove>>, TError,NotificationsControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerRemove>>,
+        TError,
+        NotificationsControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerRemoveMutationOptions(options), queryClient);
+    }
+
+export const getWebhooksControllerListUrl = () => {
+
+
+
+
+  return `/api/webhooks`
+}
+
+export const webhooksControllerList = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerListQueryKey = () => {
+    return [
+    `/api/webhooks`
+    ] as const;
+    }
+
+
+export const getWebhooksControllerListQueryOptions = <TData = Awaited<ReturnType<typeof webhooksControllerList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWebhooksControllerListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof webhooksControllerList>>> = ({ signal }) => webhooksControllerList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type WebhooksControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerList>>>
+export type WebhooksControllerListQueryError = unknown
+
+
+export function useWebhooksControllerList<TData = Awaited<ReturnType<typeof webhooksControllerList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof webhooksControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof webhooksControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWebhooksControllerList<TData = Awaited<ReturnType<typeof webhooksControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof webhooksControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof webhooksControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWebhooksControllerList<TData = Awaited<ReturnType<typeof webhooksControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWebhooksControllerList<TData = Awaited<ReturnType<typeof webhooksControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWebhooksControllerListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWebhooksControllerCreateUrl = () => {
+
+
+
+
+  return `/api/webhooks`
+}
+
+export const webhooksControllerCreate = async (webhooksControllerCreateBody: WebhooksControllerCreateBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(webhooksControllerCreateBody)
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerCreateMutationKey = () => ['webhooksControllerCreate'] as const;
+
+export const getWebhooksControllerCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerCreate>>, TError,WebhooksControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerCreate>>, TError,WebhooksControllerCreateMutationVariables, TContext> => {
+
+const mutationKey = getWebhooksControllerCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof webhooksControllerCreate>>, WebhooksControllerCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  webhooksControllerCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WebhooksControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerCreate>>>
+    export type WebhooksControllerCreateMutationBody = WebhooksControllerCreateBody
+    export type WebhooksControllerCreateMutationError = unknown
+    export type WebhooksControllerCreateMutationVariables = {data: WebhooksControllerCreateBody}
+
+    export const useWebhooksControllerCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerCreate>>, TError,WebhooksControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof webhooksControllerCreate>>,
+        TError,
+        WebhooksControllerCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWebhooksControllerCreateMutationOptions(options), queryClient);
+    }
+
+export const getWebhooksControllerJobsListUrl = (params?: WebhooksControllerJobsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/webhooks/jobs?${stringifiedParams}` : `/api/webhooks/jobs`
+}
+
+export const webhooksControllerJobsList = async (params?: WebhooksControllerJobsListParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerJobsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerJobsListQueryKey = (params?: WebhooksControllerJobsListParams,) => {
+    return [
+    `/api/webhooks/jobs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getWebhooksControllerJobsListQueryOptions = <TData = Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError = unknown>(params?: WebhooksControllerJobsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWebhooksControllerJobsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof webhooksControllerJobsList>>> = ({ signal }) => webhooksControllerJobsList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type WebhooksControllerJobsListQueryResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerJobsList>>>
+export type WebhooksControllerJobsListQueryError = unknown
+
+
+export function useWebhooksControllerJobsList<TData = Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError = unknown>(
+ params: undefined |  WebhooksControllerJobsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof webhooksControllerJobsList>>,
+          TError,
+          Awaited<ReturnType<typeof webhooksControllerJobsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWebhooksControllerJobsList<TData = Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError = unknown>(
+ params?: WebhooksControllerJobsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof webhooksControllerJobsList>>,
+          TError,
+          Awaited<ReturnType<typeof webhooksControllerJobsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWebhooksControllerJobsList<TData = Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError = unknown>(
+ params?: WebhooksControllerJobsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWebhooksControllerJobsList<TData = Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError = unknown>(
+ params?: WebhooksControllerJobsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof webhooksControllerJobsList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWebhooksControllerJobsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWebhooksControllerRetryUrl = (id: string,) => {
+
+
+
+
+  return `/api/webhooks/jobs/${id}/retry`
+}
+
+export const webhooksControllerRetry = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerRetryUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerRetryMutationKey = () => ['webhooksControllerRetry'] as const;
+
+export const getWebhooksControllerRetryMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerRetry>>, TError,WebhooksControllerRetryMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerRetry>>, TError,WebhooksControllerRetryMutationVariables, TContext> => {
+
+const mutationKey = getWebhooksControllerRetryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof webhooksControllerRetry>>, WebhooksControllerRetryMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  webhooksControllerRetry(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WebhooksControllerRetryMutationResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerRetry>>>
+
+    export type WebhooksControllerRetryMutationError = unknown
+    export type WebhooksControllerRetryMutationVariables = {id: string}
+
+    export const useWebhooksControllerRetry = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerRetry>>, TError,WebhooksControllerRetryMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof webhooksControllerRetry>>,
+        TError,
+        WebhooksControllerRetryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWebhooksControllerRetryMutationOptions(options), queryClient);
+    }
+
+export const getWebhooksControllerUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/webhooks/${id}`
+}
+
+export const webhooksControllerUpdate = async (id: string,
+    webhooksControllerUpdateBody: WebhooksControllerUpdateBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(webhooksControllerUpdateBody)
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerUpdateMutationKey = () => ['webhooksControllerUpdate'] as const;
+
+export const getWebhooksControllerUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerUpdate>>, TError,WebhooksControllerUpdateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerUpdate>>, TError,WebhooksControllerUpdateMutationVariables, TContext> => {
+
+const mutationKey = getWebhooksControllerUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof webhooksControllerUpdate>>, WebhooksControllerUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  webhooksControllerUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WebhooksControllerUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerUpdate>>>
+    export type WebhooksControllerUpdateMutationBody = WebhooksControllerUpdateBody
+    export type WebhooksControllerUpdateMutationError = unknown
+    export type WebhooksControllerUpdateMutationVariables = {id: string;data: WebhooksControllerUpdateBody}
+
+    export const useWebhooksControllerUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerUpdate>>, TError,WebhooksControllerUpdateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof webhooksControllerUpdate>>,
+        TError,
+        WebhooksControllerUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWebhooksControllerUpdateMutationOptions(options), queryClient);
+    }
+
+export const getWebhooksControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/api/webhooks/${id}`
+}
+
+export const webhooksControllerRemove = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerRemoveMutationKey = () => ['webhooksControllerRemove'] as const;
+
+export const getWebhooksControllerRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerRemove>>, TError,WebhooksControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerRemove>>, TError,WebhooksControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getWebhooksControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof webhooksControllerRemove>>, WebhooksControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  webhooksControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WebhooksControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerRemove>>>
+
+    export type WebhooksControllerRemoveMutationError = unknown
+    export type WebhooksControllerRemoveMutationVariables = {id: string}
+
+    export const useWebhooksControllerRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerRemove>>, TError,WebhooksControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof webhooksControllerRemove>>,
+        TError,
+        WebhooksControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWebhooksControllerRemoveMutationOptions(options), queryClient);
+    }
+
+export const getWebhooksControllerTestUrl = (id: string,) => {
+
+
+
+
+  return `/api/webhooks/${id}/test`
+}
+
+export const webhooksControllerTest = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getWebhooksControllerTestUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getWebhooksControllerTestMutationKey = () => ['webhooksControllerTest'] as const;
+
+export const getWebhooksControllerTestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerTest>>, TError,WebhooksControllerTestMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerTest>>, TError,WebhooksControllerTestMutationVariables, TContext> => {
+
+const mutationKey = getWebhooksControllerTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof webhooksControllerTest>>, WebhooksControllerTestMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  webhooksControllerTest(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WebhooksControllerTestMutationResult = NonNullable<Awaited<ReturnType<typeof webhooksControllerTest>>>
+
+    export type WebhooksControllerTestMutationError = unknown
+    export type WebhooksControllerTestMutationVariables = {id: string}
+
+    export const useWebhooksControllerTest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webhooksControllerTest>>, TError,WebhooksControllerTestMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof webhooksControllerTest>>,
+        TError,
+        WebhooksControllerTestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWebhooksControllerTestMutationOptions(options), queryClient);
+    }
+
+export const getApiKeysControllerListUrl = () => {
+
+
+
+
+  return `/api/api-keys`
+}
+
+export const apiKeysControllerList = async ( options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getApiKeysControllerListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiKeysControllerListQueryKey = () => {
+    return [
+    `/api/api-keys`
+    ] as const;
+    }
+
+
+export const getApiKeysControllerListQueryOptions = <TData = Awaited<ReturnType<typeof apiKeysControllerList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiKeysControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApiKeysControllerListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof apiKeysControllerList>>> = ({ signal }) => apiKeysControllerList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof apiKeysControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApiKeysControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof apiKeysControllerList>>>
+export type ApiKeysControllerListQueryError = unknown
+
+
+export function useApiKeysControllerList<TData = Awaited<ReturnType<typeof apiKeysControllerList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiKeysControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiKeysControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof apiKeysControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiKeysControllerList<TData = Awaited<ReturnType<typeof apiKeysControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiKeysControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apiKeysControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof apiKeysControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiKeysControllerList<TData = Awaited<ReturnType<typeof apiKeysControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiKeysControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApiKeysControllerList<TData = Awaited<ReturnType<typeof apiKeysControllerList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof apiKeysControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApiKeysControllerListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApiKeysControllerCreateUrl = () => {
+
+
+
+
+  return `/api/api-keys`
+}
+
+export const apiKeysControllerCreate = async (apiKeysControllerCreateBody: ApiKeysControllerCreateBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getApiKeysControllerCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(apiKeysControllerCreateBody)
+  }
+);}
+
+
+
+
+
+export const getApiKeysControllerCreateMutationKey = () => ['apiKeysControllerCreate'] as const;
+
+export const getApiKeysControllerCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiKeysControllerCreate>>, TError,ApiKeysControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiKeysControllerCreate>>, TError,ApiKeysControllerCreateMutationVariables, TContext> => {
+
+const mutationKey = getApiKeysControllerCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiKeysControllerCreate>>, ApiKeysControllerCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  apiKeysControllerCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiKeysControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof apiKeysControllerCreate>>>
+    export type ApiKeysControllerCreateMutationBody = ApiKeysControllerCreateBody
+    export type ApiKeysControllerCreateMutationError = unknown
+    export type ApiKeysControllerCreateMutationVariables = {data: ApiKeysControllerCreateBody}
+
+    export const useApiKeysControllerCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiKeysControllerCreate>>, TError,ApiKeysControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiKeysControllerCreate>>,
+        TError,
+        ApiKeysControllerCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiKeysControllerCreateMutationOptions(options), queryClient);
+    }
+
+export const getApiKeysControllerRevokeUrl = (id: string,) => {
+
+
+
+
+  return `/api/api-keys/${id}`
+}
+
+export const apiKeysControllerRevoke = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getApiKeysControllerRevokeUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getApiKeysControllerRevokeMutationKey = () => ['apiKeysControllerRevoke'] as const;
+
+export const getApiKeysControllerRevokeMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiKeysControllerRevoke>>, TError,ApiKeysControllerRevokeMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof apiKeysControllerRevoke>>, TError,ApiKeysControllerRevokeMutationVariables, TContext> => {
+
+const mutationKey = getApiKeysControllerRevokeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof apiKeysControllerRevoke>>, ApiKeysControllerRevokeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  apiKeysControllerRevoke(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApiKeysControllerRevokeMutationResult = NonNullable<Awaited<ReturnType<typeof apiKeysControllerRevoke>>>
+
+    export type ApiKeysControllerRevokeMutationError = unknown
+    export type ApiKeysControllerRevokeMutationVariables = {id: string}
+
+    export const useApiKeysControllerRevoke = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof apiKeysControllerRevoke>>, TError,ApiKeysControllerRevokeMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof apiKeysControllerRevoke>>,
+        TError,
+        ApiKeysControllerRevokeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApiKeysControllerRevokeMutationOptions(options), queryClient);
+    }
+
+export const getCommentsControllerListUrl = (params: CommentsControllerListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/comments?${stringifiedParams}` : `/api/comments`
+}
+
+export const commentsControllerList = async (params: CommentsControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerListQueryKey = (params?: CommentsControllerListParams,) => {
+    return [
+    `/api/comments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCommentsControllerListQueryOptions = <TData = Awaited<ReturnType<typeof commentsControllerList>>, TError = unknown>(params: CommentsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCommentsControllerListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof commentsControllerList>>> = ({ signal }) => commentsControllerList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commentsControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CommentsControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof commentsControllerList>>>
+export type CommentsControllerListQueryError = unknown
+
+
+export function useCommentsControllerList<TData = Awaited<ReturnType<typeof commentsControllerList>>, TError = unknown>(
+ params: CommentsControllerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commentsControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof commentsControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCommentsControllerList<TData = Awaited<ReturnType<typeof commentsControllerList>>, TError = unknown>(
+ params: CommentsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commentsControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof commentsControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCommentsControllerList<TData = Awaited<ReturnType<typeof commentsControllerList>>, TError = unknown>(
+ params: CommentsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCommentsControllerList<TData = Awaited<ReturnType<typeof commentsControllerList>>, TError = unknown>(
+ params: CommentsControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCommentsControllerListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCommentsControllerCreateUrl = () => {
+
+
+
+
+  return `/api/comments`
+}
+
+export const commentsControllerCreate = async (commentsControllerCreateBody: CommentsControllerCreateBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commentsControllerCreateBody)
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerCreateMutationKey = () => ['commentsControllerCreate'] as const;
+
+export const getCommentsControllerCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerCreate>>, TError,CommentsControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsControllerCreate>>, TError,CommentsControllerCreateMutationVariables, TContext> => {
+
+const mutationKey = getCommentsControllerCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsControllerCreate>>, CommentsControllerCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  commentsControllerCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commentsControllerCreate>>>
+    export type CommentsControllerCreateMutationBody = CommentsControllerCreateBody
+    export type CommentsControllerCreateMutationError = unknown
+    export type CommentsControllerCreateMutationVariables = {data: CommentsControllerCreateBody}
+
+    export const useCommentsControllerCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerCreate>>, TError,CommentsControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsControllerCreate>>,
+        TError,
+        CommentsControllerCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsControllerCreateMutationOptions(options), queryClient);
+    }
+
+export const getCommentsControllerEditUrl = (id: string,) => {
+
+
+
+
+  return `/api/comments/${id}`
+}
+
+export const commentsControllerEdit = async (id: string,
+    commentsControllerEditBody: CommentsControllerEditBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerEditUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commentsControllerEditBody)
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerEditMutationKey = () => ['commentsControllerEdit'] as const;
+
+export const getCommentsControllerEditMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerEdit>>, TError,CommentsControllerEditMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsControllerEdit>>, TError,CommentsControllerEditMutationVariables, TContext> => {
+
+const mutationKey = getCommentsControllerEditMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsControllerEdit>>, CommentsControllerEditMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  commentsControllerEdit(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsControllerEditMutationResult = NonNullable<Awaited<ReturnType<typeof commentsControllerEdit>>>
+    export type CommentsControllerEditMutationBody = CommentsControllerEditBody
+    export type CommentsControllerEditMutationError = unknown
+    export type CommentsControllerEditMutationVariables = {id: string;data: CommentsControllerEditBody}
+
+    export const useCommentsControllerEdit = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerEdit>>, TError,CommentsControllerEditMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsControllerEdit>>,
+        TError,
+        CommentsControllerEditMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsControllerEditMutationOptions(options), queryClient);
+    }
+
+export const getCommentsControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/api/comments/${id}`
+}
+
+export const commentsControllerRemove = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerRemoveMutationKey = () => ['commentsControllerRemove'] as const;
+
+export const getCommentsControllerRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerRemove>>, TError,CommentsControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsControllerRemove>>, TError,CommentsControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getCommentsControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsControllerRemove>>, CommentsControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  commentsControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof commentsControllerRemove>>>
+
+    export type CommentsControllerRemoveMutationError = unknown
+    export type CommentsControllerRemoveMutationVariables = {id: string}
+
+    export const useCommentsControllerRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerRemove>>, TError,CommentsControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsControllerRemove>>,
+        TError,
+        CommentsControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsControllerRemoveMutationOptions(options), queryClient);
+    }
+
+export const getCommentsControllerAttachmentsUrl = (params: CommentsControllerAttachmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attachments?${stringifiedParams}` : `/api/attachments`
+}
+
+export const commentsControllerAttachments = async (params: CommentsControllerAttachmentsParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerAttachmentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerAttachmentsQueryKey = (params?: CommentsControllerAttachmentsParams,) => {
+    return [
+    `/api/attachments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCommentsControllerAttachmentsQueryOptions = <TData = Awaited<ReturnType<typeof commentsControllerAttachments>>, TError = unknown>(params: CommentsControllerAttachmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerAttachments>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCommentsControllerAttachmentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof commentsControllerAttachments>>> = ({ signal }) => commentsControllerAttachments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commentsControllerAttachments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CommentsControllerAttachmentsQueryResult = NonNullable<Awaited<ReturnType<typeof commentsControllerAttachments>>>
+export type CommentsControllerAttachmentsQueryError = unknown
+
+
+export function useCommentsControllerAttachments<TData = Awaited<ReturnType<typeof commentsControllerAttachments>>, TError = unknown>(
+ params: CommentsControllerAttachmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerAttachments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commentsControllerAttachments>>,
+          TError,
+          Awaited<ReturnType<typeof commentsControllerAttachments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCommentsControllerAttachments<TData = Awaited<ReturnType<typeof commentsControllerAttachments>>, TError = unknown>(
+ params: CommentsControllerAttachmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerAttachments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commentsControllerAttachments>>,
+          TError,
+          Awaited<ReturnType<typeof commentsControllerAttachments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCommentsControllerAttachments<TData = Awaited<ReturnType<typeof commentsControllerAttachments>>, TError = unknown>(
+ params: CommentsControllerAttachmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerAttachments>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCommentsControllerAttachments<TData = Awaited<ReturnType<typeof commentsControllerAttachments>>, TError = unknown>(
+ params: CommentsControllerAttachmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commentsControllerAttachments>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCommentsControllerAttachmentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCommentsControllerAttachUrl = () => {
+
+
+
+
+  return `/api/attachments`
+}
+
+export const commentsControllerAttach = async (commentsControllerAttachBody: CommentsControllerAttachBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerAttachUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commentsControllerAttachBody)
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerAttachMutationKey = () => ['commentsControllerAttach'] as const;
+
+export const getCommentsControllerAttachMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerAttach>>, TError,CommentsControllerAttachMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsControllerAttach>>, TError,CommentsControllerAttachMutationVariables, TContext> => {
+
+const mutationKey = getCommentsControllerAttachMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsControllerAttach>>, CommentsControllerAttachMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  commentsControllerAttach(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsControllerAttachMutationResult = NonNullable<Awaited<ReturnType<typeof commentsControllerAttach>>>
+    export type CommentsControllerAttachMutationBody = CommentsControllerAttachBody
+    export type CommentsControllerAttachMutationError = unknown
+    export type CommentsControllerAttachMutationVariables = {data: CommentsControllerAttachBody}
+
+    export const useCommentsControllerAttach = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerAttach>>, TError,CommentsControllerAttachMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsControllerAttach>>,
+        TError,
+        CommentsControllerAttachMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsControllerAttachMutationOptions(options), queryClient);
+    }
+
+export const getCommentsControllerDetachUrl = (id: string,) => {
+
+
+
+
+  return `/api/attachments/${id}`
+}
+
+export const commentsControllerDetach = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getCommentsControllerDetachUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCommentsControllerDetachMutationKey = () => ['commentsControllerDetach'] as const;
+
+export const getCommentsControllerDetachMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerDetach>>, TError,CommentsControllerDetachMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsControllerDetach>>, TError,CommentsControllerDetachMutationVariables, TContext> => {
+
+const mutationKey = getCommentsControllerDetachMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsControllerDetach>>, CommentsControllerDetachMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  commentsControllerDetach(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsControllerDetachMutationResult = NonNullable<Awaited<ReturnType<typeof commentsControllerDetach>>>
+
+    export type CommentsControllerDetachMutationError = unknown
+    export type CommentsControllerDetachMutationVariables = {id: string}
+
+    export const useCommentsControllerDetach = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsControllerDetach>>, TError,CommentsControllerDetachMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsControllerDetach>>,
+        TError,
+        CommentsControllerDetachMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsControllerDetachMutationOptions(options), queryClient);
+    }
+
+export const getSavedFiltersControllerListUrl = (params: SavedFiltersControllerListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/saved-filters?${stringifiedParams}` : `/api/saved-filters`
+}
+
+export const savedFiltersControllerList = async (params: SavedFiltersControllerListParams, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getSavedFiltersControllerListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSavedFiltersControllerListQueryKey = (params?: SavedFiltersControllerListParams,) => {
+    return [
+    `/api/saved-filters`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSavedFiltersControllerListQueryOptions = <TData = Awaited<ReturnType<typeof savedFiltersControllerList>>, TError = unknown>(params: SavedFiltersControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof savedFiltersControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSavedFiltersControllerListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof savedFiltersControllerList>>> = ({ signal }) => savedFiltersControllerList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof savedFiltersControllerList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SavedFiltersControllerListQueryResult = NonNullable<Awaited<ReturnType<typeof savedFiltersControllerList>>>
+export type SavedFiltersControllerListQueryError = unknown
+
+
+export function useSavedFiltersControllerList<TData = Awaited<ReturnType<typeof savedFiltersControllerList>>, TError = unknown>(
+ params: SavedFiltersControllerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof savedFiltersControllerList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof savedFiltersControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof savedFiltersControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSavedFiltersControllerList<TData = Awaited<ReturnType<typeof savedFiltersControllerList>>, TError = unknown>(
+ params: SavedFiltersControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof savedFiltersControllerList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof savedFiltersControllerList>>,
+          TError,
+          Awaited<ReturnType<typeof savedFiltersControllerList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSavedFiltersControllerList<TData = Awaited<ReturnType<typeof savedFiltersControllerList>>, TError = unknown>(
+ params: SavedFiltersControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof savedFiltersControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSavedFiltersControllerList<TData = Awaited<ReturnType<typeof savedFiltersControllerList>>, TError = unknown>(
+ params: SavedFiltersControllerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof savedFiltersControllerList>>, TError, TData>>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSavedFiltersControllerListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSavedFiltersControllerCreateUrl = () => {
+
+
+
+
+  return `/api/saved-filters`
+}
+
+export const savedFiltersControllerCreate = async (savedFiltersControllerCreateBody: SavedFiltersControllerCreateBody, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getSavedFiltersControllerCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(savedFiltersControllerCreateBody)
+  }
+);}
+
+
+
+
+
+export const getSavedFiltersControllerCreateMutationKey = () => ['savedFiltersControllerCreate'] as const;
+
+export const getSavedFiltersControllerCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savedFiltersControllerCreate>>, TError,SavedFiltersControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof savedFiltersControllerCreate>>, TError,SavedFiltersControllerCreateMutationVariables, TContext> => {
+
+const mutationKey = getSavedFiltersControllerCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savedFiltersControllerCreate>>, SavedFiltersControllerCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  savedFiltersControllerCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavedFiltersControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof savedFiltersControllerCreate>>>
+    export type SavedFiltersControllerCreateMutationBody = SavedFiltersControllerCreateBody
+    export type SavedFiltersControllerCreateMutationError = unknown
+    export type SavedFiltersControllerCreateMutationVariables = {data: SavedFiltersControllerCreateBody}
+
+    export const useSavedFiltersControllerCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savedFiltersControllerCreate>>, TError,SavedFiltersControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savedFiltersControllerCreate>>,
+        TError,
+        SavedFiltersControllerCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavedFiltersControllerCreateMutationOptions(options), queryClient);
+    }
+
+export const getSavedFiltersControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/api/saved-filters/${id}`
+}
+
+export const savedFiltersControllerRemove = async (id: string, options?: Parameters<typeof fetcher>[1]): Promise<void> => {
+
+  return fetcher<void>(getSavedFiltersControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getSavedFiltersControllerRemoveMutationKey = () => ['savedFiltersControllerRemove'] as const;
+
+export const getSavedFiltersControllerRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savedFiltersControllerRemove>>, TError,SavedFiltersControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof savedFiltersControllerRemove>>, TError,SavedFiltersControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getSavedFiltersControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savedFiltersControllerRemove>>, SavedFiltersControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  savedFiltersControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavedFiltersControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof savedFiltersControllerRemove>>>
+
+    export type SavedFiltersControllerRemoveMutationError = unknown
+    export type SavedFiltersControllerRemoveMutationVariables = {id: string}
+
+    export const useSavedFiltersControllerRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savedFiltersControllerRemove>>, TError,SavedFiltersControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof fetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savedFiltersControllerRemove>>,
+        TError,
+        SavedFiltersControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavedFiltersControllerRemoveMutationOptions(options), queryClient);
     }

@@ -503,6 +503,19 @@ describe('API (real Postgres, real guards)', () => {
       await http.get(`/api/files/${id}/meta`).set('Authorization', bearer.staff).expect(200);
     });
 
+    it('lists only your own files, publishes the rules, and forces download when asked', async () => {
+      const mine = await http.get(`/api/files?filters=${encodeURIComponent(JSON.stringify({ category: 'avatars' }))}`).set('Authorization', bearer.member).expect(200);
+      expect(mine.body.data.items.map((f: { id: string }) => f.id)).toContain(id);
+      expect((await http.get('/api/files').set('Authorization', bearer.lockee).expect(200)).body.data.items).toHaveLength(0);
+      expect((await http.get('/api/files').set('Authorization', bearer.staff).expect(200)).body.data.total).toBeGreaterThan(0);
+      const rules = (await http.get('/api/files/rules').set('Authorization', bearer.member).expect(200)).body.data;
+      expect(rules.avatars).toMatchObject({ maxBytes: 2 * 1024 * 1024, extensions: ['.png', '.jpg', '.webp'] });
+      const inline = await http.get(`/api/files/${id}`).set('Authorization', bearer.member).buffer(true).parse((_r, cb) => cb(null, null));
+      expect(inline.headers['content-disposition']).toMatch(/^inline/);
+      const forced = await http.get(`/api/files/${id}?download=1`).set('Authorization', bearer.member).buffer(true).parse((_r, cb) => cb(null, null));
+      expect(forced.headers['content-disposition']).toMatch(/^attachment/);
+    });
+
     it('sweeps orphan files but keeps recent ones and ones with a row', async () => {
       const files = app.get(FilesService, { strict: false });
       const dir = join(process.env.STORAGE_ROOT!, 'images');

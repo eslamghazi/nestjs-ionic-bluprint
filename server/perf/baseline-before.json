@@ -1,0 +1,99 @@
+{
+  "rows": 20000,
+  "connections": 10,
+  "seconds": 5,
+  "at": "2026-12-17T09:37:28.851Z",
+  "results": [
+    {
+      "scenario": "health (no db)",
+      "req/s": 5697,
+      "p50 ms": 1,
+      "p99 ms": 3,
+      "max ms": 23,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "me (auth + 1 query)",
+      "req/s": 3693,
+      "p50 ms": 2,
+      "p99 ms": 5,
+      "max ms": 35,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "users page 1",
+      "req/s": 127,
+      "p50 ms": 75,
+      "p99 ms": 109,
+      "max ms": 113,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "users search",
+      "req/s": 19,
+      "p50 ms": 561,
+      "p99 ms": 607,
+      "max ms": 607,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "users deep page",
+      "req/s": 21,
+      "p50 ms": 476,
+      "p99 ms": 769,
+      "max ms": 769,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "users sorted",
+      "req/s": 161,
+      "p50 ms": 57,
+      "p99 ms": 305,
+      "max ms": 340,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "notifications unread count",
+      "req/s": 1310,
+      "p50 ms": 7,
+      "p99 ms": 13,
+      "max ms": 55,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "sign-in",
+      "req/s": 55,
+      "p50 ms": 66,
+      "p99 ms": 123,
+      "max ms": 140,
+      "errors": 0,
+      "non2xx": 0
+    },
+    {
+      "scenario": "export 20000 rows xlsx",
+      "req/s": "-",
+      "p50 ms": 719,
+      "p99 ms": 719,
+      "max ms": 719,
+      "errors": 0,
+      "non2xx": 0,
+      "MB out": 0.6,
+      "rss +MB": 48
+    },
+    {
+      "scenario": "plan: users by email",
+      "p50 ms": "index"
+    },
+    {
+      "scenario": "plan: notifications by user",
+      "p50 ms": "index"
+    }
+  ]
+}

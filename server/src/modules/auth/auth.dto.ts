@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const signInSchema = z.object({
   email: z.string().email().toLowerCase(),
   password: z.string().min(8).max(200),
+  /** Authenticator code (or a recovery code); needed only for accounts with two-factor on. */
+  code: z.string().trim().min(6).max(20).optional(),
 });
 export type SignInDto = z.infer<typeof signInSchema>;
 

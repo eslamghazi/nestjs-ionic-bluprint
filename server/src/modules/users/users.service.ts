@@ -1,3 +1,4 @@
+import { UnitOfWork } from '../../common/unit-of-work.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthorizationService } from '@nestjs/authorization';
 import { can, effectivePermissions, rankOf, rolePermissions, RANK, type Permission, type Role } from '../../common/permissions.js';
@@ -57,6 +58,7 @@ export class UsersService {
     private readonly authz: AuthorizationService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
+    private readonly uow: UnitOfWork,
   ) {}
 
   async list(query: ListQuery) {
@@ -85,14 +87,12 @@ export class UsersService {
     if (dto.roles.some((r) => r !== 'user')) assertMayAssign(actor, dto.roles);
     if (await this.repo.findByEmail(dto.email)) throw new ConflictException('Email already in use');
 
-    const user = await this.repo.create({
-      email: dto.email,
-      fullName: dto.fullName,
-      roles: dto.roles,
-      locale: dto.locale,
-      passwordHash: await CredentialsService.hash(dto.password),
+    const passwordHash = await CredentialsService.hash(dto.password);
+    const user = await this.uow.run(async () => {
+      const created = await this.repo.create({ email: dto.email, fullName: dto.fullName, roles: dto.roles, locale: dto.locale, passwordHash });
+      await this.audit.log({ actorId: actor.id, action: 'user.created', entity: 'user', entityId: created.id, entityLabel: created.email, before: null, after: snapshot(created) });
+      return created;
     });
-    await this.audit.log({ actorId: actor.id, action: 'user.created', entity: 'user', entityId: user.id, entityLabel: user.email, before: null, after: snapshot(user) });
     return toPublic(user);
   }
 
@@ -105,9 +105,12 @@ export class UsersService {
       assertMayAssign(actor, dto.roles);
     }
 
-    const updated = await this.repo.update(id, dto);
-    await this.audit.log({ actorId: actor.id, action: 'user.updated', entity: 'user', entityId: id, entityLabel: target.email, ...changes(target, updated!) });
-    return toPublic(updated!);
+    const updated = await this.uow.run(async () => {
+      const row = await this.repo.update(id, dto);
+      await this.audit.log({ actorId: actor.id, action: 'user.updated', entity: 'user', entityId: id, entityLabel: target.email, ...changes(target, row!) });
+      return row!;
+    });
+    return toPublic(updated);
   }
 
   async setDisabled(actor: User, id: string, disabled: boolean) {
@@ -116,9 +119,12 @@ export class UsersService {
     await this.authz.authorize(UserPolicy, 'disable', actor, target);
     assertOutranks(actor, target);
 
-    const updated = await this.repo.update(id, { disabledAt: disabled ? new Date() : null });
-    await this.audit.log({ actorId: actor.id, action: disabled ? 'user.disabled' : 'user.enabled', entity: 'user', entityId: id, entityLabel: target.email, ...changes({ disabledAt: target.disabledAt }, { disabledAt: updated!.disabledAt }) });
-    return toPublic(updated!);
+    const updated = await this.uow.run(async () => {
+      const row = await this.repo.update(id, { disabledAt: disabled ? new Date() : null });
+      await this.audit.log({ actorId: actor.id, action: disabled ? 'user.disabled' : 'user.enabled', entity: 'user', entityId: id, entityLabel: target.email, ...changes({ disabledAt: target.disabledAt }, { disabledAt: row!.disabledAt }) });
+      return row!;
+    });
+    return toPublic(updated);
   }
 
   async getPrivileges(actor: User, id: string) {
@@ -145,9 +151,12 @@ export class UsersService {
       grant: [...new Set(dto.grant)].filter((p) => !base.has(p)),
       deny: [...new Set(dto.deny)].filter((p) => base.has(p)),
     };
-    const updated = await this.repo.update(id, { privileges });
-    await this.audit.log({ actorId: actor.id, action: 'user.privileges.changed', entity: 'user', entityId: id, entityLabel: target.email, ...changes({ privileges: target.privileges }, { privileges }) });
-    return this.privilegeView(updated!);
+    const updated = await this.uow.run(async () => {
+      const row = await this.repo.update(id, { privileges });
+      await this.audit.log({ actorId: actor.id, action: 'user.privileges.changed', entity: 'user', entityId: id, entityLabel: target.email, ...changes({ privileges: target.privileges }, { privileges }) });
+      return row!;
+    });
+    return this.privilegeView(updated);
   }
 
   private privilegeView(u: User) {

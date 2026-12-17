@@ -1,3 +1,4 @@
+import { UnitOfWork } from '../../common/unit-of-work.js';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
 import { InjectDrizzle } from '@nestjs/drizzle';
@@ -17,6 +18,7 @@ export class SettingsService {
     @InjectDrizzle() private readonly db: NodePgDatabase,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
     private readonly audit: AuditService,
+    private readonly uow: UnitOfWork,
   ) {}
 
   /** The stored value, or the declared default. Cached; `set` evicts. For server code that needs a setting. */
@@ -44,12 +46,14 @@ export class SettingsService {
       throw new BadRequestException(parsed.error.issues.map((i) => ({ field: i.path.join('.') || 'value', message: i.message })));
     }
     const previous = await this.get(key);
-    await this.db
-      .insert(settings)
-      .values({ key, value: parsed.data, updatedBy: actor.id })
-      .onConflictDoUpdate({ target: settings.key, set: { value: parsed.data, updatedBy: actor.id, updatedAt: new Date() } });
-    await this.cache.del(cacheKey(key));
-    await this.audit.log({ actorId: actor.id, action: 'setting.changed', entity: 'setting', entityId: key, entityLabel: key, ...changes({ value: previous }, { value: parsed.data }) });
+    await this.uow.run(async () => {
+      await this.db
+        .insert(settings)
+        .values({ key, value: parsed.data, updatedBy: actor.id })
+        .onConflictDoUpdate({ target: settings.key, set: { value: parsed.data, updatedBy: actor.id, updatedAt: new Date() } });
+      await this.audit.log({ actorId: actor.id, action: 'setting.changed', entity: 'setting', entityId: key, entityLabel: key, ...changes({ value: previous }, { value: parsed.data }) });
+    });
+    await this.cache.del(cacheKey(key)); // after the commit, so nobody re-caches the old value in between
     return parsed.data;
   }
 }

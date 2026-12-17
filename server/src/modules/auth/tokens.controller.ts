@@ -1,5 +1,6 @@
+import { UnitOfWork } from '../../common/unit-of-work.js';
 import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req, UnauthorizedException } from '@nestjs/common';
-import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
+import { AuthenticationError, CurrentUser, MfaService, Public, TokenService } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -43,6 +44,8 @@ export class TokensController {
     private readonly usersRepository: UsersRepository,
     private readonly store: DrizzleRefreshTokenStore,
     private readonly passwordReset: PasswordResetService,
+    private readonly mfa: MfaService,
+    private readonly uow: UnitOfWork,
   ) {}
 
   /** 10 attempts/min/IP on top of the per-account lockout. */
@@ -69,10 +72,25 @@ export class TokensController {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    await this.audit.log({ actorId: result.user.id, action: 'auth.login', entity: 'user', entityId: result.user.id, ip: req.ip });
     // ua/ip ride in the refresh-token claims so the sessions list can show which device a sign-in is. shortcut: they also appear in the access token.
     const ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
-    return this.tokens.issue(result.user.id, { method: 'password', claims: { amr: ['pwd'], ua, ip: req.ip } });
+    // Two-factor: the password alone is not enough for an enrolled account; the client repeats the request with `code`
+    // (6 digits = authenticator, anything else = a recovery code). TokenService verifies it and spends it.
+    const enrolled = await this.mfa.isEnrolled(result.user.id);
+    if (enrolled && !body.code) throw new UnauthorizedException({ code: 'MFA_REQUIRED', message: 'Enter the code from your authenticator app' });
+    try {
+      const pair = await this.tokens.issue(result.user.id, {
+        method: 'password',
+        claims: { amr: ['pwd'], ua, ip: req.ip },
+        secondFactor: enrolled ? (/^\d{6}$/.test(body.code!) ? { code: body.code } : { recoveryCode: body.code }) : undefined,
+      });
+      await this.audit.log({ actorId: result.user.id, action: 'auth.login', entity: 'user', entityId: result.user.id, ip: req.ip });
+      return pair;
+    } catch (err) {
+      if (!enrolled || !(err instanceof AuthenticationError)) throw err;
+      await this.audit.log({ actorId: result.user.id, action: 'auth.login.failed', entity: 'user', entityId: result.user.id, entityLabel: body.email, payload: { reason: 'bad_mfa_code', email: body.email }, ip: req.ip });
+      throw new UnauthorizedException({ code: 'MFA_BAD_CODE', message: 'Invalid code' });
+    }
   }
 
   /** Each refresh token works once; reusing a spent one revokes its family. */
@@ -91,8 +109,10 @@ export class TokensController {
   @Post('logout')
   @HttpCode(204)
   async logout(@CurrentUser() user: User, @Req() req: { ip?: string }) {
-    await this.tokens.revokeAll(user.id);
-    await this.audit.log({ actorId: user.id, action: 'auth.logout', entity: 'user', entityId: user.id, ip: req.ip });
+    await this.uow.run(async () => {
+      await this.tokens.revokeAll(user.id);
+      await this.audit.log({ actorId: user.id, action: 'auth.logout', entity: 'user', entityId: user.id, ip: req.ip });
+    });
   }
 
   /** The caller's active sign-ins (devices). */
@@ -109,8 +129,10 @@ export class TokensController {
   @HttpCode(204)
   async endSession(@CurrentUser() user: User, @Param('id') id: string, @Req() req: { ip?: string }) {
     if (!(await this.store.ownsFamily(user.id, id))) throw new NotFoundException('Session not found');
-    await this.store.revokeRefreshTokenFamily(id);
-    await this.audit.log({ actorId: user.id, action: 'auth.session.ended', entity: 'user', entityId: user.id, ip: req.ip });
+    await this.uow.run(async () => {
+      await this.store.revokeRefreshTokenFamily(id);
+      await this.audit.log({ actorId: user.id, action: 'auth.session.ended', entity: 'user', entityId: user.id, ip: req.ip });
+    });
   }
 
   /** Emails a one-hour reset link. Answers 204 whether or not the email is registered. */
@@ -147,8 +169,12 @@ export class TokensController {
     const check = await this.credentials.verify(user.email, body.currentPassword);
     if (!check.ok) throw new UnauthorizedException('Current password is incorrect');
 
-    await this.usersRepository.update(user.id, { passwordHash: await CredentialsService.hash(body.newPassword) });
-    await this.tokens.revokeAll(user.id);
-    await this.audit.log({ actorId: user.id, action: 'auth.password.changed', entity: 'user', entityId: user.id, ip: req.ip });
+    const passwordHash = await CredentialsService.hash(body.newPassword);
+    // New password, every session ended and the audit entry: all of it or none.
+    await this.uow.run(async () => {
+      await this.usersRepository.update(user.id, { passwordHash });
+      await this.tokens.revokeAll(user.id);
+      await this.audit.log({ actorId: user.id, action: 'auth.password.changed', entity: 'user', entityId: user.id, ip: req.ip });
+    });
   }
 }

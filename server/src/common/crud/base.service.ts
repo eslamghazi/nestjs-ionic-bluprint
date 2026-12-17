@@ -21,6 +21,25 @@ export abstract class BaseService<T extends Table, R extends BaseRepository<T> =
     return this.repo.page(q, config);
   }
 
+  trash(q: ListQuery, config: ListConfig<T>) {
+    return this.repo.trash(q, config);
+  }
+
+  /** A row in the trash (for the permission check before restore/purge). */
+  async getTrashed(id: string): Promise<InferSelectModel<T>> {
+    const row = await this.repo.findDeleted(id);
+    if (!row) throw new NotFoundException(`${this.entityName} not found in the trash`);
+    return row;
+  }
+
+  async restore(id: string): Promise<void> {
+    if (!(await this.repo.restore(id))) throw new NotFoundException(`${this.entityName} not found in the trash`);
+  }
+
+  async purge(id: string): Promise<void> {
+    if (!(await this.repo.purge(id))) throw new NotFoundException(`${this.entityName} not found`);
+  }
+
   exportRows(q: Pick<ListQuery, 'search' | 'sort' | 'filters'>, config: ListConfig<T>, ids: string[] | undefined, cap: number) {
     return this.repo.exportRows(q, config, ids, cap);
   }

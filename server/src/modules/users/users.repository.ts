@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { buildQuery, paginate, type ListConfig, type ListQuery } from '../../common/crud/paginate.js';
 import { users, type NewUser, type User } from '../../db/schema.js';
@@ -82,14 +82,14 @@ export class UsersRepository {
     return row ?? null;
   }
 
-  /** One atomic statement, so concurrent bad guesses cannot slip past the counter. */
+  /** The row lock makes read-increment-write atomic, so concurrent bad guesses cannot slip past the counter. */
   async registerFailure(id: string): Promise<void> {
-    await this.db.execute(sql`
-      update users set
-        failed_attempts = case when failed_attempts + 1 >= ${MAX_FAILED_ATTEMPTS} then 0 else failed_attempts + 1 end,
-        locked_until = case when failed_attempts + 1 >= ${MAX_FAILED_ATTEMPTS}
-                            then now() + make_interval(mins => ${LOCK_MINUTES}) else locked_until end
-      where id = ${id}`);
+    await this.db.transaction(async (tx) => {
+      const [u] = await tx.select({ n: users.failedAttempts }).from(users).where(eq(users.id, id)).for('update');
+      if (!u) return;
+      const locks = u.n + 1 >= MAX_FAILED_ATTEMPTS;
+      await tx.update(users).set(locks ? { failedAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) } : { failedAttempts: u.n + 1 }).where(eq(users.id, id));
+    });
   }
 
   async registerSuccess(id: string): Promise<void> {

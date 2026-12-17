@@ -1,6 +1,7 @@
 import { clearSession, getTokens, setTokens, type Tokens } from '../auth/session';
 
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+// A production build without VITE_API_URL talks to its own origin (API behind the same proxy), never to localhost.
+const BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:3000');
 const AUTH_PATH = '/api/auth/token'; // sign-in and refresh: a 401 here is not "session expired"
 
 export class ApiError extends Error {

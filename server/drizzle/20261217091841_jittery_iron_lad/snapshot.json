@@ -1,0 +1,477 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "68947f67-a470-4c00-849b-3bbf70b71d16",
+  "prevIds": [
+    "b99234d0-c6ca-4df2-868e-a821460990bd"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "mfa_failures"
+      ],
+      "writes": [
+        "s|tbl|public.mfa_failures",
+        "n|tbl|public.mfa_failures",
+        "e|tbl|public.mfa_failures",
+        "n|rel|public.mfa_failures",
+        "n|type|public.mfa_failures",
+        "n|rel|public.mfa_failures_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "mfa_recovery_codes"
+      ],
+      "writes": [
+        "s|tbl|public.mfa_recovery_codes",
+        "n|tbl|public.mfa_recovery_codes",
+        "e|tbl|public.mfa_recovery_codes",
+        "n|rel|public.mfa_recovery_codes",
+        "n|type|public.mfa_recovery_codes",
+        "n|rel|public.mfa_recovery_codes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "mfa_totp"
+      ],
+      "writes": [
+        "s|tbl|public.mfa_totp",
+        "n|tbl|public.mfa_totp",
+        "e|tbl|public.mfa_totp",
+        "n|rel|public.mfa_totp",
+        "n|type|public.mfa_totp",
+        "n|rel|public.mfa_totp_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "mfa_failures",
+        "mfa_failures_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.mfa_failures_user_idx",
+        "n|idx|public.mfa_failures_user_idx",
+        "e|idx|public.mfa_failures_user_idx",
+        "n|rel|public.mfa_failures_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.mfa_failures",
+        "n|sch|public",
+        "n|col|public.mfa_failures.user_id",
+        "n|col|public.mfa_failures.at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "mfa_failures"
+      ],
+      "writes": [
+        "s|fk|public.mfa_failures.mfa_failures_user_id_users_id_fkey",
+        "n|fk|public.mfa_failures.mfa_failures_user_id_users_id_fkey",
+        "e|fk|public.mfa_failures.mfa_failures_user_id_users_id_fkey",
+        "n|con|public.mfa_failures.mfa_failures_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.mfa_failures",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.mfa_failures.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "mfa_recovery_codes"
+      ],
+      "writes": [
+        "s|fk|public.mfa_recovery_codes.mfa_recovery_codes_user_id_users_id_fkey",
+        "n|fk|public.mfa_recovery_codes.mfa_recovery_codes_user_id_users_id_fkey",
+        "e|fk|public.mfa_recovery_codes.mfa_recovery_codes_user_id_users_id_fkey",
+        "n|con|public.mfa_recovery_codes.mfa_recovery_codes_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.mfa_recovery_codes",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.mfa_recovery_codes.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "mfa_totp"
+      ],
+      "writes": [
+        "s|fk|public.mfa_totp.mfa_totp_user_id_users_id_fkey",
+        "n|fk|public.mfa_totp.mfa_totp_user_id_users_id_fkey",
+        "e|fk|public.mfa_totp.mfa_totp_user_id_users_id_fkey",
+        "n|con|public.mfa_totp.mfa_totp_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.mfa_totp",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.mfa_totp.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "mfa_failures",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "mfa_recovery_codes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "mfa_totp",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_failures",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_failures",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_failures",
+        "name": "at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_recovery_codes",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_recovery_codes",
+        "name": "hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "secret",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "confirmed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "pending_secret",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "last_used_step",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_failures",
+        "name": "mfa_failures_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_failures",
+        "name": "mfa_failures_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_recovery_codes",
+        "name": "mfa_recovery_codes_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "mfa_totp_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_recovery_codes",
+        "name": "mfa_recovery_codes_pkey",
+        "columns": [
+          "user_id",
+          "hash"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_failures",
+        "name": "mfa_failures_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mfa_totp",
+        "name": "mfa_totp_pkey",
+        "columns": [
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

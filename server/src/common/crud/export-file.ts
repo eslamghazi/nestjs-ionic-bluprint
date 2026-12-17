@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { PassThrough, Readable } from 'node:stream';
 import { EXPORT_ROW_CAP, PDF_ROW_CAP, writeXlsx, type ExportColumn, type ExportQuery } from './export.js';
+import { loadLogo, loadMark, MAKER_CREDIT } from './export-brand.js';
 import { renderPdf } from './export-pdf.js';
 
 type Text = { ar: string; en: string };
@@ -28,7 +29,7 @@ export async function exportStream(
   if (pdf && rows.length > PDF_ROW_CAP) {
     throw new BadRequestException(`PDF export is limited to ${PDF_ROW_CAP} rows: narrow the filters or export Excel`);
   }
-  const opts = { title: job.title, columns: job.columns, rows, lang: q.lang, printedBy: job.printedBy, footer: job.footer[q.lang] };
+  const opts = { title: job.title, columns: job.columns, rows, lang: q.lang, printedBy: job.printedBy, footer: job.footer[q.lang], logo: await loadLogo(), credit: MAKER_CREDIT[q.lang], mark: await loadMark() };
   if (pdf) {
     const buf = await renderPdf(opts);
     await onDone(rows.length);
