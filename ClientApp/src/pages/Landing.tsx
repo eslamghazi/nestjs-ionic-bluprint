@@ -80,27 +80,25 @@ const Landing: React.FC = () => {
             <h2 id="inc" className="lp-h2">
               {l.includedHeading}
             </h2>
-            <ul className="lp-grid">
+            <div className="lp-grid">
               {l.features.map((f) => (
-                <li key={f.title}>
-                  <div className="lp-card">
-                    <h3>{f.title}</h3>
-                    <p>{f.body}</p>
-                  </div>
-                </li>
+                <div className="lp-card" key={f.title}>
+                  <h3>{f.title}</h3>
+                  <p>{f.body}</p>
+                </div>
               ))}
-            </ul>
+            </div>
           </section>
 
           <section className="lp-wrap lp-section" aria-labelledby="stack" style={{ paddingBottom: '4.5rem' }}>
             <h2 id="stack" className="lp-h2">
               {l.stackHeading}
             </h2>
-            <ul className="lp-chips">
+            <div className="lp-chips">
               {l.stack.map((s) => (
-                <li key={s}>{s}</li>
+                <span key={s}>{s}</span>
               ))}
-            </ul>
+            </div>
           </section>
         </main>
         <SiteFooter />

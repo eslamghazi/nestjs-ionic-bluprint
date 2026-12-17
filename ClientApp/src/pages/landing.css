@@ -137,7 +137,7 @@
 .lp-card p { margin-top: 0.4rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.65; }
 
 .lp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
-.lp-chips li { padding: 0.45rem 1rem; font-size: 0.9rem; font-weight: 500; background: var(--card); border: 1px solid var(--line); border-radius: 9999px; }
+.lp-chips span { padding: 0.45rem 1rem; font-size: 0.9rem; font-weight: 500; background: var(--card); border: 1px solid var(--line); border-radius: 9999px; }
 
 .lp-foot { margin-top: auto; border-block-start: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 80%, transparent); }
 .lp-foot-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1.5rem; padding-block: 1rem; font-size: 0.8125rem; color: var(--muted); }
